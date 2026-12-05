@@ -1,6 +1,9 @@
 ﻿import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
+import { AlumnoService } from '../../core/services/alumno.service';
 import { AsistenciaService } from '../../core/services/asistencia.service';
 import { AcademicoService } from '../../core/services/academico.service';
 import { MatriculaService } from '../../core/services/matricula.service';
@@ -8,6 +11,14 @@ import { AuthService } from '../../core/services/auth.service';
 import { AsistenciaRequest, AsistenciaResponse, EstadoAsistencia, ETIQUETA_JUSTIFICACION } from '../../core/models/asistencia.models';
 import { CursoResponse, AulaResponse, AsignacionResponse } from '../../core/models/academico.models';
 import { MatriculaResponse } from '../../core/models/matricula.models';
+
+interface AlumnoHistorial {
+  alumno: string;
+  codigoAlumno: string;
+  grado?: string;
+  seccion?: string;
+  anio?: number;
+}
 
 function getFechaLocal(): string {
   const now = new Date();
@@ -28,12 +39,15 @@ function normalizar(texto: string): string {
 @Component({
   selector: 'app-asistencias',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './asistencias.component.html',
   styleUrls: ['./asistencias.component.css']
 })
 export class AsistenciasComponent implements OnInit {
   asistenciaService = inject(AsistenciaService);
+  private route = inject(ActivatedRoute);
+  private alumnoService = inject(AlumnoService);
+  alumnoDesdeFicha = signal(false);
   academicoService = inject(AcademicoService);
   matriculaService = inject(MatriculaService);
   authService = inject(AuthService);
@@ -57,7 +71,12 @@ export class AsistenciasComponent implements OnInit {
   etiquetasJustificacion = ETIQUETA_JUSTIFICACION;
   revisandoJustificacion = signal(false);
   errorHistorial = signal('');
-  alumnoHistorial = signal<MatriculaResponse | null>(null);
+  edicionHistorial = signal<AsistenciaResponse | null>(null);
+  estadoCorreccion = signal<EstadoAsistencia>('ASISTIO');
+  observacionCorreccion = signal('');
+  guardandoCorreccion = signal(false);
+  estadosCorreccion: EstadoAsistencia[] = ['ASISTIO', 'TARDANZA', 'FALTA', 'JUSTIFICADA'];
+  alumnoHistorial = signal<AlumnoHistorial | null>(null);
   historialAsistencias = signal<AsistenciaResponse[]>([]);
   cargandoHistorial = signal<boolean>(false);
 
@@ -168,7 +187,18 @@ export class AsistenciasComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    const alumnoId = Number(this.route.snapshot.queryParamMap.get('alumnoId'));
     this.cargarDatosIniciales();
+    if (Number.isSafeInteger(alumnoId) && alumnoId > 0) {
+      this.alumnoDesdeFicha.set(true);
+      this.alumnoService.getAlumnoById(alumnoId).subscribe({
+        next: alumno => this.cargarHistorial(
+          { alumno: `${alumno.nombres} ${alumno.apellidos}`, codigoAlumno: alumno.codigoAlumno },
+          this.asistenciaService.getAsistenciasPorAlumno(alumnoId)
+        ),
+        error: err => this.mensajeError.set(err.error?.message || 'No se pudo abrir la ficha del alumno.')
+      });
+    }
   }
 
   cargarDatosIniciales(): void {
@@ -373,38 +403,80 @@ export class AsistenciasComponent implements OnInit {
 
   // Modal Historial
   abrirModalHistorial(m: MatriculaResponse): void {
+    this.cargarHistorial(m, this.asistenciaService.getAsistenciasPorMatricula(m.id));
+  }
+
+  private cargarHistorial(alumno: AlumnoHistorial, asistencias: Observable<AsistenciaResponse[]>): void {
     this.errorHistorial.set('');
+    this.edicionHistorial.set(null);
     this.historialAsistencias.set([]);
-    this.alumnoHistorial.set(m);
+    this.alumnoHistorial.set(alumno);
     this.cargandoHistorial.set(true);
-    this.asistenciaService.getAsistenciasPorMatricula(m.id).subscribe({
+    asistencias.subscribe({
       next: (data) => {
-        if (this.alumnoHistorial()?.id !== m.id) return;
+        if (this.alumnoHistorial() !== alumno) return;
         this.historialAsistencias.set(data);
         this.cargandoHistorial.set(false);
       },
       error: err => {
-        if (this.alumnoHistorial()?.id !== m.id) return;
+        if (this.alumnoHistorial() !== alumno) return;
         this.errorHistorial.set(err.error?.message || 'No se pudo cargar el historial de asistencia.');
         this.cargandoHistorial.set(false);
       }
     });
   }
 
-  revisarJustificacion(id: number, aceptada: boolean): void {
-    if (this.revisandoJustificacion()) return;
+  editarAsistencia(asistencia: AsistenciaResponse): void {
+    this.errorHistorial.set('');
+    this.estadoCorreccion.set(asistencia.estado);
+    this.observacionCorreccion.set(asistencia.observacion ?? '');
+    this.edicionHistorial.set(asistencia);
+  }
 
-    const matriculaId = this.alumnoHistorial()?.id;
+  guardarCorreccion(asistencia: AsistenciaResponse): void {
+    const observacion = this.observacionCorreccion().trim();
+    if (this.guardandoCorreccion() || this.revisandoJustificacion() || observacion.length > 200) return;
+
+    const alumno = this.alumnoHistorial();
+    this.errorHistorial.set('');
+    this.guardandoCorreccion.set(true);
+    this.asistenciaService.corregirAsistencia(asistencia.id, {
+      estado: this.estadoCorreccion(),
+      observacion
+    }).subscribe({
+      next: respuesta => {
+        this.reflejarCambioHistorial(respuesta);
+        if (this.edicionHistorial() === asistencia) this.edicionHistorial.set(null);
+        this.guardandoCorreccion.set(false);
+      },
+      error: err => {
+        if (this.alumnoHistorial() === alumno) {
+          this.errorHistorial.set(err.error?.message || 'No se pudo guardar la corrección.');
+        }
+        this.guardandoCorreccion.set(false);
+      }
+    });
+  }
+
+  private reflejarCambioHistorial(respuesta: AsistenciaResponse): void {
+    this.historialAsistencias.update(lista => lista.map(registro => registro.id === respuesta.id ? respuesta : registro));
+    this.asistencias.update(lista => lista.map(registro => registro.id === respuesta.id ? respuesta : registro));
+  }
+
+  revisarJustificacion(id: number, aceptada: boolean): void {
+    if (this.revisandoJustificacion() || this.guardandoCorreccion()) return;
+
+    const alumno = this.alumnoHistorial();
     this.errorHistorial.set('');
     this.revisandoJustificacion.set(true);
     this.asistenciaService.revisarJustificacion(id, aceptada).subscribe({
       next: respuesta => {
-        this.historialAsistencias.update(lista => lista.map(falta => falta.id === id ? respuesta : falta));
-        this.asistencias.update(lista => lista.map(falta => falta.id === id ? respuesta : falta));
+        this.reflejarCambioHistorial(respuesta);
+        if (this.edicionHistorial()?.id === id) this.edicionHistorial.set(null);
         this.revisandoJustificacion.set(false);
       },
       error: err => {
-        if (this.alumnoHistorial()?.id === matriculaId) {
+        if (this.alumnoHistorial() === alumno) {
           this.errorHistorial.set(err.error?.message || 'No se pudo revisar la justificación.');
         }
         this.revisandoJustificacion.set(false);
@@ -414,6 +486,7 @@ export class AsistenciasComponent implements OnInit {
 
   cerrarModalHistorial(): void {
     this.alumnoHistorial.set(null);
+    this.edicionHistorial.set(null);
     this.historialAsistencias.set([]);
   }
 

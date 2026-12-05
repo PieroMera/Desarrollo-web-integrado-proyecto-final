@@ -1,6 +1,7 @@
 ﻿export interface CalificacionRequest {
   matriculaId: number;
   cursoId: number;
+  docenteId?: number;
   periodo: number; // 1 - 4
   nota: number; // 0.00 - 20.00
   observacion?: string;

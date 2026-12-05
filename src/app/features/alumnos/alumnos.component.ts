@@ -1,5 +1,6 @@
 ﻿import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
 import { AlumnoService } from '../../core/services/alumno.service';
 import { ApoderadoService } from '../../core/services/apoderado.service';
@@ -41,7 +42,7 @@ interface BloqueHorario {
 @Component({
   selector: 'app-alumnos',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink],
   templateUrl: './alumnos.component.html',
   styleUrls: ['./alumnos.component.css']
 })

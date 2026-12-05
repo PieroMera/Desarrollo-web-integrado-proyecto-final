@@ -12,6 +12,7 @@
     </div>
 
     <!-- Indicador de progreso / Migas de pan -->
+    @if (!alumnoDesdeFicha()) {
     <div class="step-indicator border">
       <div class="step-item" [class.completed]="cursoSeleccionado()" [class.active]="!cursoSeleccionado()" (click)="irAPaso(1)">
         <span class="step-badge">1</span>
@@ -33,6 +34,9 @@
         <span>Calificar</span>
       </div>
     </div>
+    } @else {
+      <a class="btn btn-outline-secondary btn-sm" routerLink="/dashboard/alumnos">Volver a Alumnos</a>
+    }
   </div>
 
   <!-- Mensajes de alerta -->
@@ -55,7 +59,27 @@
   <!-- ========================================== -->
   <!-- PASO 1: SELECCIONAR CURSO (Tarjetas Flotantes) -->
   <!-- ========================================== -->
-  @if (!cursoSeleccionado()) {
+  @if (alumnoDesdeFicha()) {
+    @if (cargandoFicha()) {
+      <p class="text-muted" role="status">Cargando cursos del alumno…</p>
+    } @else if (!mensajeError() && !matriculaFicha()) {
+      <div class="alert alert-info">Este alumno necesita una matrícula activa para registrar notas.</div>
+    } @else if (!mensajeError() && !cursosFicha().length) {
+      <div class="alert alert-info">No hay cursos disponibles para el aula de este alumno.</div>
+    } @else if (cursosFicha().length) {
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="curso-alumno">Curso del alumno</label>
+        <select class="form-select w-auto" id="curso-alumno" [ngModel]="cursoSeleccionado()?.id"
+                (ngModelChange)="seleccionarCursoFicha($event)" [disabled]="guardandoNota()">
+          @for (curso of cursosFicha(); track curso.id) {
+            <option [ngValue]="curso.id">{{ curso.nombre }}</option>
+          }
+        </select>
+      </div>
+    }
+  }
+
+  @if (!alumnoDesdeFicha() && !cursoSeleccionado()) {
     <div class="card border-0 shadow-sm mb-4">
       <div class="card-header bg-white py-3 border-0">
         <div class="d-flex align-items-center">
@@ -259,11 +283,13 @@
             </div>
           </div>
         </div>
-        <div>
-          <button class="btn btn-light btn-sm fw-semibold shadow-sm" (click)="irAPaso(3)">
-            <i class="bi bi-arrow-left me-1"></i> Cambiar Estudiante
-          </button>
-        </div>
+        @if (!alumnoDesdeFicha()) {
+          <div>
+            <button class="btn btn-light btn-sm fw-semibold shadow-sm" (click)="irAPaso(3)">
+              <i class="bi bi-arrow-left me-1"></i> Cambiar Estudiante
+            </button>
+          </div>
+        }
       </div>
     </div>
 
@@ -370,6 +396,17 @@
 
           <div class="card-body p-4 pt-1">
             <form [formGroup]="calForm" (ngSubmit)="guardarNota()">
+              @if (authService.hasRole('ADMIN') && !notaExistenteEnPeriodo()) {
+                <div class="mb-3">
+                  <label class="form-label" for="docente-nota">Docente asignado</label>
+                  <select id="docente-nota" class="form-select" formControlName="docenteId">
+                    <option [ngValue]="null">Seleccionar docente</option>
+                    @for (asignacion of docentesDelCurso(); track asignacion.id) {
+                      <option [ngValue]="asignacion.docenteId">{{ asignacion.docente }}</option>
+                    }
+                  </select>
+                </div>
+              }
               <!-- Selector de Bimestre -->
               <div class="mb-3">
                 <label class="form-label fw-medium">Periodo / Bimestre a Evaluar <span class="text-danger">*</span></label>
@@ -444,7 +481,8 @@
                 </div>
               }
 
-              <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm">
+              <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm"
+                      [disabled]="!notasCargadas() || guardandoNota()">
                 <i class="bi" [class.bi-save]="!notaExistenteEnPeriodo()" [class.bi-arrow-repeat]="notaExistenteEnPeriodo()"></i>
                 {{ notaExistenteEnPeriodo() ? 'Actualizar Calificación' : 'Guardar Calificación en BD' }}
               </button>

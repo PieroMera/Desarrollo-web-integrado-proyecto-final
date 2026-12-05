@@ -587,9 +587,22 @@
                     </td>
                     <td class="text-end pe-4">
                       <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline-info" (click)="abrirModalNotas(alumno)" title="Ver Calificaciones">
-                          <i class="bi bi-award-fill"></i>
-                        </button>
+                        @if (authService.hasAnyRole(['ADMIN', 'DOCENTE'])) {
+                          <a class="btn btn-outline-info" routerLink="/dashboard/calificaciones"
+                             [queryParams]="{ alumnoId: alumno.id }" title="Calificaciones"
+                             [attr.aria-label]="'Calificaciones de ' + alumno.nombres + ' ' + alumno.apellidos">
+                            <i class="bi bi-award-fill" aria-hidden="true"></i>
+                          </a>
+                          <a class="btn btn-outline-secondary" routerLink="/dashboard/asistencias"
+                             [queryParams]="{ alumnoId: alumno.id }" title="Historial de asistencia"
+                             [attr.aria-label]="'Asistencia de ' + alumno.nombres + ' ' + alumno.apellidos">
+                            <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                          </a>
+                        } @else {
+                          <button type="button" class="btn btn-outline-info" (click)="abrirModalNotas(alumno)" title="Ver Calificaciones">
+                            <i class="bi bi-award-fill" aria-hidden="true"></i>
+                          </button>
+                        }
                         @if (authService.hasRole('ADMIN')) {
                           <button class="btn btn-outline-success" (click)="abrirModalVincular(alumno)" title="Vincular Apoderado">
                             <i class="bi bi-link-45deg"></i>

@@ -545,9 +545,16 @@
           <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
             <div>
               <h5 class="fw-bold text-dark mb-0">{{ alumno.alumno }}</h5>
-              <small class="text-muted">Código: <strong>{{ alumno.codigoAlumno }}</strong> &bull; Aula: {{ alumno.grado }} "{{ alumno.seccion }}"</small>
+              <small class="text-muted">
+                Código <strong>{{ alumno.codigoAlumno }}</strong>
+                @if (alumno.grado) {
+                  &bull; {{ alumno.grado }} "{{ alumno.seccion }}"
+                }
+              </small>
             </div>
-            <span class="badge bg-primary fs-6">Año {{ alumno.anio }}</span>
+            @if (alumno.anio) {
+              <span class="badge bg-primary fs-6">Año {{ alumno.anio }}</span>
+            }
           </div>
 
           <!-- Resumen de Asistencias del Estudiante -->
@@ -601,6 +608,9 @@
                     <th>Fecha</th>
                     <th class="text-center">Estado</th>
                     <th>Observación</th>
+                    @if (authService.hasAnyRole(['ADMIN', 'DOCENTE'])) {
+                      <th class="text-end">Acciones</th>
+                    }
                   </tr>
                 </thead>
                 <tbody>
@@ -620,16 +630,62 @@
                             <div class="text-break">{{ h.motivoJustificacion }}</div>
                             @if (estado === 'PENDIENTE') {
                               <div class="d-flex flex-wrap gap-2 mt-2">
-                                <button type="button" class="btn btn-sm btn-success" [disabled]="revisandoJustificacion()"
+                                <button type="button" class="btn btn-sm btn-success" [disabled]="revisandoJustificacion() || guardandoCorreccion()"
                                         (click)="revisarJustificacion(h.id, true)">Aceptar</button>
-                                <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="revisandoJustificacion()"
+                                <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="revisandoJustificacion() || guardandoCorreccion()"
                                         (click)="revisarJustificacion(h.id, false)">Rechazar</button>
                               </div>
                             }
                           </div>
                         }
                       </td>
+                      @if (authService.hasAnyRole(['ADMIN', 'DOCENTE'])) {
+                        <td class="text-end">
+                          <button type="button" class="btn btn-sm btn-outline-primary"
+                                  [disabled]="guardandoCorreccion() || revisandoJustificacion()"
+                                  [attr.aria-label]="'Editar asistencia del ' + h.fecha"
+                                  (click)="editarAsistencia(h)">Editar</button>
+                        </td>
+                      }
                     </tr>
+                    @if (edicionHistorial()?.id === h.id) {
+                      <tr>
+                        <td colspan="4" class="bg-light">
+                          <form class="row g-2" (ngSubmit)="guardarCorreccion(h)">
+                            <div class="col-12 col-md-4">
+                              <label class="form-label" for="estado-correccion">Estado</label>
+                              <select class="form-select" id="estado-correccion" name="estadoCorreccion"
+                                      [ngModel]="estadoCorreccion()" (ngModelChange)="estadoCorreccion.set($event)"
+                                      [disabled]="guardandoCorreccion() || h.estadoJustificacion === 'PENDIENTE'">
+                                @for (estado of estadosCorreccion; track estado) {
+                                  <option [ngValue]="estado">{{ estado }}</option>
+                                }
+                              </select>
+                              @if (h.estadoJustificacion === 'PENDIENTE') {
+                                <small>Revisa la justificación para cambiar el estado.</small>
+                              }
+                            </div>
+                            <div class="col-12 col-md-8">
+                              <label class="form-label" for="observacion-correccion">Observación</label>
+                              <textarea class="form-control" id="observacion-correccion" name="observacionCorreccion"
+                                        maxlength="200" rows="2" [disabled]="guardandoCorreccion()"
+                                        [ngModel]="observacionCorreccion()"
+                                        (ngModelChange)="observacionCorreccion.set($event)"></textarea>
+                            </div>
+                            <div class="col-12 d-flex flex-wrap gap-2">
+                              <button type="submit" class="btn btn-sm btn-primary"
+                                      [disabled]="guardandoCorreccion() || revisandoJustificacion()">
+                                {{ guardandoCorreccion() ? 'Guardando…' : 'Guardar cambios' }}
+                              </button>
+                              <button type="button" class="btn btn-sm btn-outline-secondary"
+                                      [disabled]="guardandoCorreccion()" (click)="edicionHistorial.set(null)">
+                                Cancelar
+                              </button>
+                            </div>
+                          </form>
+                        </td>
+                      </tr>
+                    }
                   }
                 </tbody>
               </table>
@@ -637,7 +693,10 @@
           }
         </div>
         <div class="modal-footer bg-light">
-          <button type="button" class="btn btn-secondary" (click)="cerrarModalHistorial()">Cerrar Historial</button>
+          @if (alumnoDesdeFicha()) {
+            <a class="btn btn-outline-secondary" routerLink="/dashboard/alumnos">Volver a Alumnos</a>
+          }
+          <button type="button" class="btn btn-secondary" (click)="cerrarModalHistorial()">Cerrar historial</button>
         </div>
       </div>
     </div>

@@ -19,6 +19,10 @@ export class AsistenciaService {
     return this.http.post<AsistenciaResponse>(this.apiUrl, data);
   }
 
+  corregirAsistencia(id: number, cambios: Pick<AsistenciaRequest, 'estado' | 'observacion'>): Observable<AsistenciaResponse> {
+    return this.http.patch<AsistenciaResponse>(`${this.apiUrl}/${id}`, cambios);
+  }
+
   solicitarJustificacion(id: number, motivo: string): Observable<AsistenciaResponse> {
     return this.http.post<AsistenciaResponse>(`${this.apiUrl}/${id}/justificacion`, { motivo });
   }
