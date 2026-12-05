@@ -1,257 +1,655 @@
 ﻿<div class="container-fluid p-0">
-  <!-- Cabecera de la sección -->
-  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-    <div>
-      <h3 class="fw-bold mb-1 text-dark">
-        <i class="bi bi-person-lines-fill text-danger me-2"></i> Mantenimiento de Alumnos
-      </h3>
-      <p class="text-muted mb-0 small">
-        Consulta, registro y administración de estudiantes en la base de datos MySQL (Tabla <code>alumnos</code>)
-      </p>
-    </div>
-
-    @if (authService.hasRole('ADMIN')) {
-      <button (click)="abrirModalCrear()" class="btn btn-primary d-flex align-items-center justify-content-center shadow-sm">
-        <i class="bi bi-person-plus-fill me-2"></i> Nuevo Alumno
-      </button>
-    }
-  </div>
-
-  <!-- Alertas de éxito y error -->
-  @if (mensajeExito()) {
-    <div class="alert alert-success alert-dismissible fade show d-flex align-items-center shadow-sm" role="alert">
-      <i class="bi bi-check-circle-fill me-2 fs-5"></i>
-      <div class="flex-grow-1">{{ mensajeExito() }}</div>
-      <button type="button" class="btn-close" (click)="mensajeExito.set(null)" aria-label="Close"></button>
-    </div>
-  }
-
-  @if (mensajeError()) {
-    <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center shadow-sm" role="alert">
-      <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
-      <div class="flex-grow-1">{{ mensajeError() }}</div>
-      <button type="button" class="btn-close" (click)="mensajeError.set(null)" aria-label="Close"></button>
-    </div>
-  }
-
-  <!-- Tarjeta con Tabla y Filtros -->
-  <div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3 border-0">
-      <div class="row g-2 align-items-center">
-        <div class="col-12 col-md-5">
-          <div class="input-group">
-            <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-            <input
-              type="text"
-              class="form-control border-start-0"
-              placeholder="Buscar por código, nombres o apellidos..."
-              [ngModel]="filtroTexto()"
-              (ngModelChange)="filtroTexto.set($event)"
-            />
-          </div>
+  <!-- ======================================================== -->
+  <!-- VISTA PARA APODERADO: PORTAL FAMILIAR INTEGRAL          -->
+  <!-- ======================================================== -->
+  @if (isApoderado()) {
+    <!-- Cabecera Portal Apoderado -->
+    <div class="mb-4">
+      <div class="d-flex align-items-center mb-1">
+        <div class="rounded-circle bg-danger-subtle text-danger p-2 me-3">
+          <i class="bi bi-heart-fill fs-4"></i>
         </div>
-        <div class="col-12 col-md-7 text-md-end text-muted small">
-          Mostrando <strong>{{ alumnosFiltrados.length }}</strong> de <strong>{{ alumnos().length }}</strong> registros
+        <div>
+          <h3 class="fw-bold mb-0 text-dark">Portal Familiar &bull; Seguimiento de Mis Hijos</h3>
+          <p class="text-muted mb-0 small">
+            Consulta de notas bimestrales, asistencias, materias y horario escolar oficial &bull; I.E. N.° 80892 Santa Rosa de Lima
+          </p>
         </div>
       </div>
     </div>
 
-    <div class="card-body p-0">
-      @if (isLoading()) {
-        <div class="text-center py-5">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Cargando...</span>
+    <!-- Alertas -->
+    @if (mensajeError()) {
+      <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+        <div class="flex-grow-1">{{ mensajeError() }}</div>
+        <button type="button" class="btn-close" (click)="mensajeError.set(null)"></button>
+      </div>
+    }
+
+    <!-- Selector de Hijos (Tarjetas Flotantes) -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3 border-0">
+        <h6 class="fw-bold mb-0 text-dark">
+          <i class="bi bi-people-fill text-primary me-2"></i> Mis Hijos Matriculados ({{ alumnos().length }})
+        </h6>
+      </div>
+      <div class="card-body p-3 pt-0">
+        @if (alumnos().length === 0) {
+          <div class="text-center py-4 text-muted">
+            <i class="bi bi-emoji-smile fs-1 text-secondary d-block mb-2"></i>
+            <p class="mb-0">No se encontraron estudiantes vinculados a tu cuenta de apoderado.</p>
           </div>
-          <p class="mt-2 text-muted small">Consultando alumnos en la base de datos...</p>
-        </div>
-      } @else if (alumnosFiltrados.length === 0) {
-        <div class="text-center py-5">
-          <i class="bi bi-inbox display-4 text-muted"></i>
-          <p class="mt-2 text-muted">No se encontraron alumnos registrados.</p>
-        </div>
-      } @else {
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th class="ps-4">Código</th>
-                <th>Estudiante</th>
-                <th>Nacimiento</th>
-                <th>Sexo</th>
-                <th>Estado</th>
-                <th>Apoderado(s)</th>
-                <th class="text-end pe-4">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (alumno of alumnosFiltrados; track alumno.id) {
-                <tr>
-                  <td class="ps-4 fw-semibold text-primary">
-                    {{ alumno.codigoAlumno }}
-                  </td>
-                  <td>
-                    <div class="fw-bold">{{ alumno.nombres }} {{ alumno.apellidos }}</div>
-                    <small class="text-muted">ID: {{ alumno.id }}</small>
-                  </td>
-                  <td>{{ alumno.fechaNacimiento }}</td>
-                  <td>
-                    <span class="badge" [ngClass]="alumno.sexo === 'M' ? 'bg-info-subtle text-info' : 'bg-danger-subtle text-danger'">
-                      {{ alumno.sexo === 'M' ? 'Masculino' : 'Femenino' }}
+        } @else {
+          <div class="row g-3">
+            @for (hijo of alumnos(); track hijo.id) {
+              @let mat = matriculaMap().get(hijo.id);
+              @let esActivo = hijoSeleccionado()?.id === hijo.id;
+              <div class="col-12 col-md-6 col-lg-4">
+                <div class="card h-100 card-hijo border-0 shadow-sm p-3"
+                     [class.card-hijo-activo]="esActivo"
+                     (click)="seleccionarHijo(hijo)">
+                  <div class="d-flex justify-content-between align-items-start mb-2">
+                    <span class="badge" [class.bg-primary]="esActivo" [class.bg-secondary]="!esActivo">
+                      {{ hijo.codigoAlumno }}
                     </span>
-                  </td>
-                  <td>
-                    <span
-                      class="badge"
-                      [ngClass]="alumno.estado === 'ACTIVO' ? 'bg-success-subtle text-success border border-success' : 'bg-secondary-subtle text-secondary border border-secondary'"
-                    >
-                      {{ alumno.estado }}
+                    <span class="badge" [class.bg-success]="mat?.estado === 'ACTIVA'" [class.bg-secondary]="mat?.estado !== 'ACTIVA'">
+                      {{ mat?.estado || 'MATRICULADO' }}
                     </span>
-                  </td>
-                  <td>
-                    @if (alumno.apoderados && alumno.apoderados.length > 0) {
-                      @for (ap of alumno.apoderados; track ap.apoderadoId) {
-                        <div class="small">
-                          <i class="bi bi-person-check-fill text-success me-1"></i>
-                          <strong>{{ ap.nombreCompleto }}</strong> ({{ ap.parentesco }})
-                          @if (ap.contactoPrincipal) {
-                            <span class="badge bg-primary text-white ms-1" style="font-size: 0.65rem;">Principal</span>
-                          }
-                        </div>
-                      }
-                    } @else {
-                      <span class="text-muted fst-italic small">Sin vincular</span>
-                    }
-                  </td>
-                  <td class="text-end pe-4">
-                    <div class="btn-group btn-group-sm">
-                      <!-- Ver Notas -->
-                      <button
-                        (click)="verNotas(alumno)"
-                        class="btn btn-outline-info"
-                        title="Ver Notas"
-                      >
-                        <i class="bi bi-award"></i>
-                      </button>
+                  </div>
 
-                      @if (authService.hasRole('ADMIN')) {
-                        <!-- Vincular Apoderado -->
-                        <button
-                          (click)="abrirModalVincular(alumno)"
-                          class="btn btn-outline-success"
-                          title="Vincular Apoderado"
-                        >
-                          <i class="bi bi-link-45deg"></i>
-                        </button>
-
-                        <!-- Editar -->
-                        <button
-                          (click)="abrirModalEditar(alumno)"
-                          class="btn btn-outline-primary"
-                          title="Editar Alumno"
-                        >
-                          <i class="bi bi-pencil"></i>
-                        </button>
-
-                        <!-- Eliminar (Baja Lógica) -->
-                        @if (alumno.estado === 'ACTIVO') {
-                          <button
-                            (click)="eliminarAlumno(alumno)"
-                            class="btn btn-outline-danger"
-                            title="Dar de baja (RETIRADO)"
-                          >
-                            <i class="bi bi-trash"></i>
-                          </button>
-                        }
-                      }
+                  <div class="d-flex align-items-center mb-2">
+                    <div class="avatar-circle me-3 fw-bold fs-5" [class.bg-primary]="esActivo" [class.text-white]="esActivo" [class.bg-primary-subtle]="!esActivo" [class.text-primary]="!esActivo">
+                      {{ hijo.nombres.charAt(0) }}
                     </div>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+                    <div>
+                      <h5 class="fw-bold text-dark mb-0">{{ hijo.nombres }} {{ hijo.apellidos }}</h5>
+                      <small class="text-muted">
+                        {{ mat ? (mat.grado + ' - Sección "' + mat.seccion + '"') : 'Sin aula asignada' }}
+                      </small>
+                    </div>
+                  </div>
+
+                  <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+                    <span class="small text-muted">
+                      <i class="bi bi-calendar3 me-1"></i> Año {{ mat?.anio || 2026 }}
+                    </span>
+                    <span class="small fw-bold" [class.text-primary]="esActivo" [class.text-muted]="!esActivo">
+                      {{ esActivo ? 'Viendo expediente ✓' : 'Ver información →' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Detalle Completo del Hijo Seleccionado -->
+    @if (hijoSeleccionado(); as hijo) {
+      <div class="card border-0 shadow-sm mb-4">
+        <!-- Barra de navegación por pestañas -->
+        <div class="card-header bg-white py-2 border-bottom">
+          <ul class="nav nav-pills card-header-pills gap-1">
+            <li class="nav-item">
+              <button class="nav-link px-3 py-2 fw-semibold"
+                      [class.active]="tabApoderado() === 'notas'"
+                      (click)="setTabApoderado('notas')">
+                <i class="bi bi-award-fill me-1"></i> Boleta de Notas
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link px-3 py-2 fw-semibold"
+                      [class.active]="tabApoderado() === 'asistencia'"
+                      (click)="setTabApoderado('asistencia')">
+                <i class="bi bi-calendar-check-fill me-1"></i> Control de Asistencias
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link px-3 py-2 fw-semibold"
+                      [class.active]="tabApoderado() === 'cursos'"
+                      (click)="setTabApoderado('cursos')">
+                <i class="bi bi-book-fill me-1"></i> Cursos y Docentes
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link px-3 py-2 fw-semibold"
+                      [class.active]="tabApoderado() === 'horario'"
+                      (click)="setTabApoderado('horario')">
+                <i class="bi bi-clock-fill me-1"></i> Horario Semanal
+              </button>
+            </li>
+          </ul>
         </div>
+
+        <div class="card-body p-4">
+          <!-- ============================================== -->
+          <!-- PESTAÑA 1: BOLETA DE NOTAS                    -->
+          <!-- ============================================== -->
+          @if (tabApoderado() === 'notas') {
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3 bg-light p-3 rounded border">
+              <div>
+                <h5 class="fw-bold mb-1 text-dark">
+                  <i class="bi bi-file-earmark-spreadsheet-fill text-primary me-2"></i>
+                  Libreta de Calificaciones &bull; {{ hijo.nombres }} {{ hijo.apellidos }}
+                </h5>
+                <small class="text-muted">
+                  Escala vigesimal oficial (0 a 20) &bull; Aprobatorio: 11 o más &bull; Primaria 2026
+                </small>
+              </div>
+
+              <!-- Promedio General -->
+              <div class="d-flex align-items-center bg-white px-3 py-2 rounded shadow-sm border">
+                <div class="me-3 text-end">
+                  <small class="text-muted d-block fw-semibold" style="font-size: 0.75rem;">PROMEDIO GENERAL</small>
+                  <span class="fs-4 fw-bold text-primary">{{ promedioGeneralHijo() }}</span>
+                </div>
+                <div class="rounded-circle p-2" [class.bg-success-subtle]="promedioGeneralHijo() !== '--' && +promedioGeneralHijo() >= 11" [class.bg-danger-subtle]="promedioGeneralHijo() !== '--' && +promedioGeneralHijo() < 11">
+                  <i class="bi fs-4" [class.bi-trophy-fill]="promedioGeneralHijo() !== '--' && +promedioGeneralHijo() >= 14" [class.bi-check-circle-fill]="promedioGeneralHijo() !== '--' && +promedioGeneralHijo() >= 11 && +promedioGeneralHijo() < 14" [class.bi-exclamation-circle-fill]="promedioGeneralHijo() !== '--' && +promedioGeneralHijo() < 11" [class.bi-dash-circle]="promedioGeneralHijo() === '--'"></i>
+                </div>
+              </div>
+            </div>
+
+            @if (cargandoNotasHijo()) {
+              <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="small text-muted mt-2">Cargando notas...</p>
+              </div>
+            } @else if (notasPorCursoHijo().length === 0) {
+              <div class="text-center py-5 text-muted">
+                <i class="bi bi-journal-x fs-1 d-block mb-2 text-secondary"></i>
+                <p class="mb-0">No se encontraron cursos asignados al aula del estudiante.</p>
+              </div>
+            } @else {
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 border">
+                  <thead class="table-light">
+                    <tr>
+                      <th class="ps-3">Área Curricular / Materia</th>
+                      <th class="text-center" style="width: 100px;">1° Bim</th>
+                      <th class="text-center" style="width: 100px;">2° Bim</th>
+                      <th class="text-center" style="width: 100px;">3° Bim</th>
+                      <th class="text-center" style="width: 100px;">4° Bim</th>
+                      <th class="text-center bg-primary-subtle" style="width: 110px;">Promedio</th>
+                      <th>Docente a Cargo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of notasPorCursoHijo(); track item.cursoId) {
+                      <tr>
+                        <td class="ps-3">
+                          <span class="badge bg-light text-secondary border me-2">{{ item.cursoCodigo }}</span>
+                          <strong class="text-dark">{{ item.cursoNombre }}</strong>
+                        </td>
+
+                        <!-- 1° Bimestre -->
+                        <td class="text-center">
+                          <span [ngClass]="getNotaClass(item.b1)">{{ item.b1 !== null ? item.b1 : '--' }}</span>
+                          @if (item.b1Obs) {
+                            <i class="bi bi-info-circle ms-1 text-muted" [title]="item.b1Obs"></i>
+                          }
+                        </td>
+
+                        <!-- 2° Bimestre -->
+                        <td class="text-center">
+                          <span [ngClass]="getNotaClass(item.b2)">{{ item.b2 !== null ? item.b2 : '--' }}</span>
+                          @if (item.b2Obs) {
+                            <i class="bi bi-info-circle ms-1 text-muted" [title]="item.b2Obs"></i>
+                          }
+                        </td>
+
+                        <!-- 3° Bimestre -->
+                        <td class="text-center">
+                          <span [ngClass]="getNotaClass(item.b3)">{{ item.b3 !== null ? item.b3 : '--' }}</span>
+                          @if (item.b3Obs) {
+                            <i class="bi bi-info-circle ms-1 text-muted" [title]="item.b3Obs"></i>
+                          }
+                        </td>
+
+                        <!-- 4° Bimestre -->
+                        <td class="text-center">
+                          <span [ngClass]="getNotaClass(item.b4)">{{ item.b4 !== null ? item.b4 : '--' }}</span>
+                          @if (item.b4Obs) {
+                            <i class="bi bi-info-circle ms-1 text-muted" [title]="item.b4Obs"></i>
+                          }
+                        </td>
+
+                        <!-- Promedio Final -->
+                        <td class="text-center bg-primary-subtle">
+                          <span class="fs-6 fw-bold" [class.text-success]="item.promedio !== '--' && +item.promedio >= 11" [class.text-danger]="item.promedio !== '--' && +item.promedio < 11" [class.text-muted]="item.promedio === '--'">
+                            {{ item.promedio }}
+                          </span>
+                        </td>
+
+                        <td>
+                          <small class="text-muted"><i class="bi bi-person me-1"></i>{{ item.docente }}</small>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+
+          <!-- ============================================== -->
+          <!-- PESTAÑA 2: CONTROL DE ASISTENCIAS             -->
+          <!-- ============================================== -->
+          @if (tabApoderado() === 'asistencia') {
+            <!-- KPIs de Asistencia -->
+            <div class="row g-3 mb-4">
+              <div class="col-6 col-md-3">
+                <div class="card border-0 shadow-sm border-start border-4 border-success p-3">
+                  <span class="text-muted small fw-semibold d-block">Asistencias</span>
+                  <h3 class="fw-bold text-success mb-0">{{ resumenAsistenciaHijo().asistio }}</h3>
+                  <small class="text-muted">Días presentes</small>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="card border-0 shadow-sm border-start border-4 border-warning p-3">
+                  <span class="text-muted small fw-semibold d-block">Tardanzas</span>
+                  <h3 class="fw-bold text-warning mb-0">{{ resumenAsistenciaHijo().tardanza }}</h3>
+                  <small class="text-muted">Llegadas tarde</small>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="card border-0 shadow-sm border-start border-4 border-danger p-3">
+                  <span class="text-muted small fw-semibold d-block">Faltas</span>
+                  <h3 class="fw-bold text-danger mb-0">{{ resumenAsistenciaHijo().falta }}</h3>
+                  <small class="text-muted">Inasistencias</small>
+                </div>
+              </div>
+              <div class="col-6 col-md-3">
+                <div class="card border-0 shadow-sm border-start border-4 border-info p-3">
+                  <span class="text-muted small fw-semibold d-block">% Puntualidad</span>
+                  <h3 class="fw-bold text-info mb-0">{{ resumenAsistenciaHijo().porcentaje }}%</h3>
+                  <small class="text-muted">Asistencia global</small>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tabla de Historial de Asistencia -->
+            @if (cargandoAsistenciasHijo()) {
+              <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="small text-muted mt-2">Cargando asistencias...</p>
+              </div>
+            } @else if (errorAsistenciasHijo()) {
+              <div class="alert alert-danger" role="alert">{{ errorAsistenciasHijo() }}</div>
+            } @else if (asistenciasHijo().length === 0) {
+              <div class="text-center py-5 text-muted border rounded">
+                <i class="bi bi-calendar-x fs-1 d-block mb-2 text-secondary"></i>
+                <p class="mb-0">Aún no se registran asistencias para este estudiante en el año escolar.</p>
+              </div>
+            } @else {
+              <div class="table-responsive border rounded">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th class="ps-3">Fecha</th>
+                      <th class="text-center" style="width: 140px;">Estado</th>
+                      <th>Observación / Justificación</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (asist of asistenciasHijo(); track asist.id) {
+                      <tr>
+                        <td class="ps-3 fw-semibold text-dark">{{ asist.fecha }}</td>
+                        <td class="text-center">
+                          <span class="badge" [ngClass]="getBadgeClass(asist.estado)">
+                            {{ asist.estado }}
+                          </span>
+                        </td>
+                        <td>
+                          <small class="text-muted">{{ asist.observacion || 'Sin observaciones registradas' }}</small>
+                          @if (asist.estadoJustificacion; as estado) {
+                            <div class="mt-2">
+                              <strong>Justificación {{ etiquetasJustificacion[estado].toLowerCase() }}</strong>
+                              <div class="text-break">{{ asist.motivoJustificacion }}</div>
+                            </div>
+                          } @else if (faltaParaJustificar() === asist.id) {
+                            <form class="mt-2" (ngSubmit)="enviarJustificacion(asist.id)">
+                              <label class="form-label" [attr.for]="'motivo-falta-' + asist.id">Motivo de la falta</label>
+                              <textarea class="form-control" [id]="'motivo-falta-' + asist.id" name="motivo"
+                                        maxlength="500" rows="3" required [disabled]="enviandoJustificacion()"
+                                        [ngModel]="motivoJustificacion()"
+                                        (ngModelChange)="motivoJustificacion.set($event)"></textarea>
+                              @if (errorJustificacion()) {
+                                <div class="text-danger mt-1" role="alert">{{ errorJustificacion() }}</div>
+                              }
+                              <div class="d-flex flex-wrap gap-2 mt-2">
+                                <button type="submit" class="btn btn-sm btn-primary"
+                                        [disabled]="!motivoJustificacion().trim() || enviandoJustificacion()">
+                                  {{ enviandoJustificacion() ? 'Enviando…' : 'Enviar justificación' }}
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        [disabled]="enviandoJustificacion()" (click)="faltaParaJustificar.set(null)">
+                                  Cancelar
+                                </button>
+                              </div>
+                            </form>
+                          } @else if (asist.estado === 'FALTA') {
+                            <div class="mt-2">
+                              <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="enviandoJustificacion()"
+                                      (click)="abrirJustificacion(asist.id)">Justificar falta</button>
+                            </div>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+
+          <!-- ============================================== -->
+          <!-- PESTAÑA 3: CURSOS Y MATERIAS                   -->
+          <!-- ============================================== -->
+          @if (tabApoderado() === 'cursos') {
+            <div class="row g-3">
+              @for (curso of cursosHijo(); track curso.asignacionId) {
+                <div class="col-12 col-md-6 col-lg-4">
+                  <div class="card h-100 border shadow-sm p-3 border-start border-4 border-primary">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                      <span class="badge bg-primary">{{ curso.cursoCodigo }}</span>
+                      <small class="text-muted">Oficial Primaria</small>
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">{{ curso.cursoNombre }}</h5>
+                    <p class="small text-muted mb-3"><i class="bi bi-door-open me-1"></i>{{ curso.aula }}</p>
+
+                    <div class="mt-auto pt-2 border-top">
+                      <small class="text-muted d-block" style="font-size: 0.72rem;">Profesor a cargo:</small>
+                      <strong class="text-dark small"><i class="bi bi-person-badge me-1 text-primary"></i>{{ curso.docente }}</strong>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+
+          <!-- ============================================== -->
+          <!-- PESTAÑA 4: HORARIO ESCOLAR SEMANAL            -->
+          <!-- ============================================== -->
+          @if (tabApoderado() === 'horario') {
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <h6 class="fw-bold mb-0 text-dark">
+                  <i class="bi bi-clock-history text-danger me-1"></i>
+                  Horario de Clases &bull; {{ aulaHijo()?.grado }} "{{ aulaHijo()?.seccion }}" (Turno Mañana)
+                </h6>
+                <small class="text-muted">Lunes a Viernes de 08:00 AM a 01:00 PM</small>
+              </div>
+              <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> Imprimir Horario
+              </button>
+            </div>
+
+            <div class="table-responsive border rounded">
+              <table class="table table-bordered text-center align-middle mb-0">
+                <thead class="table-dark">
+                  <tr>
+                    <th style="width: 140px;">Hora</th>
+                    <th>Lunes</th>
+                    <th>Martes</th>
+                    <th>Miércoles</th>
+                    <th>Jueves</th>
+                    <th>Viernes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (bloque of horarioSemanalHijo(); track bloque.hora) {
+                    <tr [class.table-warning]="bloque.esRecreo">
+                      <td class="fw-bold bg-light text-secondary">{{ bloque.hora }}</td>
+                      @if (bloque.esRecreo) {
+                        <td colspan="5" class="fw-bold text-warning-emphasis bg-warning-subtle py-2">
+                          🥪 {{ bloque.lunes }} (30 min)
+                        </td>
+                      } @else {
+                        <td class="fw-semibold text-primary-emphasis">{{ bloque.lunes }}</td>
+                        <td class="fw-semibold text-primary-emphasis">{{ bloque.martes }}</td>
+                        <td class="fw-semibold text-primary-emphasis">{{ bloque.miercoles }}</td>
+                        <td class="fw-semibold text-primary-emphasis">{{ bloque.jueves }}</td>
+                        <td class="fw-semibold text-primary-emphasis">{{ bloque.viernes }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+
+  <!-- ======================================================== -->
+  <!-- VISTA PARA ADMIN Y DOCENTE: GESTIÓN DE ALUMNOS          -->
+  <!-- ======================================================== -->
+  @if (!isApoderado()) {
+    <!-- Cabecera de la sección -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+      <div>
+        <h3 class="fw-bold mb-1 text-dark">
+          <i class="bi bi-person-lines-fill text-danger me-2"></i>
+          {{ isDocente() ? 'Mis Alumnos Asignados' : 'Mantenimiento de Alumnos' }}
+        </h3>
+        <p class="text-muted mb-0 small">
+          {{ isDocente() ? 'Estudiantes matriculados en mis aulas y secciones a cargo' : 'Consulta, registro y administración de estudiantes en la base de datos MySQL (Tabla alumnos)' }}
+        </p>
+      </div>
+
+      @if (authService.hasRole('ADMIN')) {
+        <button (click)="abrirModalCrear()" class="btn btn-primary d-flex align-items-center justify-content-center shadow-sm">
+          <i class="bi bi-person-plus-fill me-2"></i> Nuevo Alumno
+        </button>
       }
     </div>
-  </div>
+
+    <!-- Alertas de éxito y error -->
+    @if (mensajeExito()) {
+      <div class="alert alert-success alert-dismissible fade show d-flex align-items-center shadow-sm" role="alert">
+        <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+        <div class="flex-grow-1">{{ mensajeExito() }}</div>
+        <button type="button" class="btn-close" (click)="mensajeExito.set(null)" aria-label="Close"></button>
+      </div>
+    }
+
+    @if (mensajeError()) {
+      <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+        <div class="flex-grow-1">{{ mensajeError() }}</div>
+        <button type="button" class="btn-close" (click)="mensajeError.set(null)" aria-label="Close"></button>
+      </div>
+    }
+
+    <!-- Tarjeta con Tabla y Filtros -->
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3 border-0">
+        <div class="row g-2 align-items-center">
+          <!-- Búsqueda rápida -->
+          <div class="col-12 col-md-4">
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+              <input
+                type="text"
+                class="form-control border-start-0"
+                placeholder="Buscar por código o nombre..."
+                [ngModel]="filtroTexto()"
+                (ngModelChange)="filtroTexto.set($event)"
+              />
+            </div>
+          </div>
+
+          <!-- Filtro Grado -->
+          <div class="col-6 col-md-2">
+            <select class="form-select form-select-sm" [ngModel]="filtroGradoId()" (ngModelChange)="filtroGradoId.set($event ? +$event : null)">
+              <option [ngValue]="null">Todos los Grados</option>
+              @for (g of grados(); track g.id) {
+                <option [ngValue]="g.id">{{ g.nombre }}</option>
+              }
+            </select>
+          </div>
+
+          <!-- Filtro Aula -->
+          <div class="col-6 col-md-3">
+            <select class="form-select form-select-sm" [ngModel]="filtroAulaId()" (ngModelChange)="filtroAulaId.set($event ? +$event : null)">
+              <option [ngValue]="null">Todas las Aulas</option>
+              @for (au of aulasDisponibles(); track au.id) {
+                <option [ngValue]="au.id">{{ au.grado }} - Sección "{{ au.seccion }}"</option>
+              }
+            </select>
+          </div>
+
+          <!-- Filtro Curso -->
+          <div class="col-12 col-md-3">
+            <select class="form-select form-select-sm" [ngModel]="filtroCursoId()" (ngModelChange)="filtroCursoId.set($event ? +$event : null)">
+              <option [ngValue]="null">Todos los Cursos</option>
+              @for (c of cursosDisponibles(); track c.id) {
+                <option [ngValue]="c.id">{{ c.nombre }} ({{ c.codigo }})</option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body p-0">
+        @if (isLoading()) {
+          <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+              <span class="visually-hidden">Cargando...</span>
+            </div>
+            <p class="mt-2 text-muted small">Cargando estudiantes desde la base de datos...</p>
+          </div>
+        } @else if (alumnosFiltrados().length === 0) {
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-people display-4 text-secondary"></i>
+            <h5 class="mt-3 fw-bold">No se encontraron estudiantes</h5>
+            <p class="small mb-0">No hay registros que coincidan con los criterios de búsqueda seleccionados.</p>
+          </div>
+        } @else {
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="ps-4">Código</th>
+                  <th>Estudiante</th>
+                  <th>Grado y Sección</th>
+                  <th>Fecha Nac.</th>
+                  <th>Sexo</th>
+                  <th>Apoderados</th>
+                  <th>Estado</th>
+                  <th class="text-end pe-4">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (alumno of alumnosFiltrados(); track alumno.id) {
+                  @let mat = matriculaMap().get(alumno.id);
+                  <tr>
+                    <td class="ps-4 fw-bold text-primary font-monospace">{{ alumno.codigoAlumno }}</td>
+                    <td>
+                      <div class="fw-semibold text-dark">{{ alumno.apellidos }}, {{ alumno.nombres }}</div>
+                    </td>
+                    <td>
+                      @if (mat) {
+                        <span class="badge bg-light text-dark border">
+                          {{ mat.grado }} - "{{ mat.seccion }}"
+                        </span>
+                      } @else {
+                        <span class="text-muted small">Sin aula</span>
+                      }
+                    </td>
+                    <td class="text-muted small">{{ alumno.fechaNacimiento }}</td>
+                    <td>
+                      <span class="badge rounded-pill" [class.bg-info-subtle]="alumno.sexo === 'M'" [class.text-info-emphasis]="alumno.sexo === 'M'" [class.bg-danger-subtle]="alumno.sexo === 'F'" [class.text-danger-emphasis]="alumno.sexo === 'F'">
+                        {{ alumno.sexo === 'M' ? 'Masc' : 'Fem' }}
+                      </span>
+                    </td>
+                    <td>
+                      @if (alumno.apoderados && alumno.apoderados.length > 0) {
+                        <div class="d-flex flex-column gap-1">
+                          @for (ap of alumno.apoderados; track ap.apoderadoId) {
+                            <small class="text-muted">
+                              <i class="bi bi-person-fill text-secondary"></i> {{ ap.nombreCompleto }}
+                              <span class="badge bg-light text-dark border" style="font-size: 0.65rem;">{{ ap.parentesco }}</span>
+                            </small>
+                          }
+                        </div>
+                      } @else {
+                        <span class="text-muted small fst-italic">Sin apoderado</span>
+                      }
+                    </td>
+                    <td>
+                      <span class="badge" [class.bg-success]="alumno.estado === 'ACTIVO'" [class.bg-secondary]="alumno.estado !== 'ACTIVO'">
+                        {{ alumno.estado }}
+                      </span>
+                    </td>
+                    <td class="text-end pe-4">
+                      <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-info" (click)="abrirModalNotas(alumno)" title="Ver Calificaciones">
+                          <i class="bi bi-award-fill"></i>
+                        </button>
+                        @if (authService.hasRole('ADMIN')) {
+                          <button class="btn btn-outline-success" (click)="abrirModalVincular(alumno)" title="Vincular Apoderado">
+                            <i class="bi bi-link-45deg"></i>
+                          </button>
+                          <button class="btn btn-outline-primary" (click)="abrirModalEditar(alumno)" title="Editar Alumno">
+                            <i class="bi bi-pencil-fill"></i>
+                          </button>
+                          <button class="btn btn-outline-danger" (click)="eliminar(alumno)" title="Eliminar Alumno">
+                            <i class="bi bi-trash-fill"></i>
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+  }
 </div>
 
-<!-- MODAL CREAR / EDITAR ALUMNO -->
-@if (modalAlumnoAbierto()) {
+<!-- ======================================================== -->
+<!-- MODALES PARA ADMINISTRADOR                              -->
+<!-- ======================================================== -->
+@if (modalAbierto()) {
   <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content border-0 shadow">
-        <div class="modal-header bg-primary-custom text-white">
+        <div class="modal-header bg-primary text-white">
           <h5 class="modal-title fw-bold">
-            <i class="bi" [ngClass]="editandoId() ? 'bi-pencil-square' : 'bi-person-plus-fill'"></i>
-            {{ editandoId() ? 'Editar Alumno' : 'Registrar Nuevo Alumno' }}
+            <i class="bi" [class.bi-person-plus-fill]="!modoEdicion()" [class.bi-pencil-square]="modoEdicion()"></i>
+            {{ modoEdicion() ? 'Editar Estudiante' : 'Registrar Nuevo Estudiante' }}
           </h5>
-          <button type="button" class="btn-close btn-close-white" (click)="cerrarModalAlumno()"></button>
+          <button type="button" class="btn-close btn-close-white" (click)="cerrarModal()"></button>
         </div>
-
-        <form [formGroup]="alumnoForm" (ngSubmit)="guardarAlumno()">
+        <form [formGroup]="alumnoForm" (ngSubmit)="guardar()">
           <div class="modal-body p-4">
-            <!-- Código Alumno -->
             <div class="mb-3">
-              <label class="form-label fw-medium">Código de Alumno <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control"
-                placeholder="Ej. AL-2026-010"
-                formControlName="codigoAlumno"
-                [class.is-invalid]="alumnoForm.get('codigoAlumno')?.touched && alumnoForm.get('codigoAlumno')?.invalid"
-              />
-              @if (alumnoForm.get('codigoAlumno')?.touched && alumnoForm.get('codigoAlumno')?.invalid) {
-                <div class="invalid-feedback">El código es requerido (máx. 20 caracteres).</div>
-              }
+              <label class="form-label fw-medium">Código de Estudiante <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" formControlName="codigoAlumno" placeholder="Ej. AL-2026-001" />
             </div>
-
-            <!-- Nombres -->
-            <div class="mb-3">
-              <label class="form-label fw-medium">Nombres <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control"
-                placeholder="Ej. Diego Fabián"
-                formControlName="nombres"
-                [class.is-invalid]="alumnoForm.get('nombres')?.touched && alumnoForm.get('nombres')?.invalid"
-              />
-              @if (alumnoForm.get('nombres')?.touched && alumnoForm.get('nombres')?.invalid) {
-                <div class="invalid-feedback">Los nombres son requeridos.</div>
-              }
-            </div>
-
-            <!-- Apellidos -->
-            <div class="mb-3">
-              <label class="form-label fw-medium">Apellidos <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control"
-                placeholder="Ej. Mera Alvarado"
-                formControlName="apellidos"
-                [class.is-invalid]="alumnoForm.get('apellidos')?.touched && alumnoForm.get('apellidos')?.invalid"
-              />
-              @if (alumnoForm.get('apellidos')?.touched && alumnoForm.get('apellidos')?.invalid) {
-                <div class="invalid-feedback">Los apellidos son requeridos.</div>
-              }
-            </div>
-
-            <div class="row g-3">
-              <!-- Fecha de Nacimiento -->
-              <div class="col-12 col-sm-6">
-                <label class="form-label fw-medium">Fecha de Nacimiento <span class="text-danger">*</span></label>
-                <input
-                  type="date"
-                  class="form-control"
-                  formControlName="fechaNacimiento"
-                  [class.is-invalid]="alumnoForm.get('fechaNacimiento')?.touched && alumnoForm.get('fechaNacimiento')?.invalid"
-                />
-                @if (alumnoForm.get('fechaNacimiento')?.touched && alumnoForm.get('fechaNacimiento')?.invalid) {
-                  <div class="invalid-feedback">Debe ser una fecha pasada.</div>
-                }
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label fw-medium">Nombres <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" formControlName="nombres" placeholder="Nombres" />
               </div>
-
-              <!-- Sexo -->
-              <div class="col-12 col-sm-6">
+              <div class="col-6">
+                <label class="form-label fw-medium">Apellidos <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" formControlName="apellidos" placeholder="Apellidos" />
+              </div>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label fw-medium">Fecha Nacimiento <span class="text-danger">*</span></label>
+                <input type="date" class="form-control" formControlName="fechaNacimiento" />
+              </div>
+              <div class="col-6">
                 <label class="form-label fw-medium">Sexo <span class="text-danger">*</span></label>
                 <select class="form-select" formControlName="sexo">
                   <option value="M">Masculino</option>
@@ -260,9 +658,8 @@
               </div>
             </div>
           </div>
-
           <div class="modal-footer bg-light">
-            <button type="button" class="btn btn-outline-secondary" (click)="cerrarModalAlumno()">Cancelar</button>
+            <button type="button" class="btn btn-outline-secondary" (click)="cerrarModal()">Cancelar</button>
             <button type="submit" class="btn btn-primary">
               <i class="bi bi-save me-1"></i> Guardar en BD
             </button>
@@ -273,62 +670,40 @@
   </div>
 }
 
-<!-- MODAL VINCULAR APODERADO -->
 @if (modalVincularAbierto()) {
   <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content border-0 shadow">
         <div class="modal-header bg-success text-white">
-          <h5 class="modal-title fw-bold">
-            <i class="bi bi-link-45deg me-1"></i> Vincular Apoderado
-          </h5>
+          <h5 class="modal-title fw-bold"><i class="bi bi-link-45deg me-1"></i> Vincular Apoderado</h5>
           <button type="button" class="btn-close btn-close-white" (click)="cerrarModalVincular()"></button>
         </div>
-
-        <form [formGroup]="vincularForm" (ngSubmit)="guardarVinculacion()">
+        <form [formGroup]="vincularForm" (ngSubmit)="vincular()">
           <div class="modal-body p-4">
-            <div class="alert alert-light border mb-3">
-              <small class="text-muted d-block">Estudiante seleccionado:</small>
-              <strong>{{ alumnoParaVincular()?.nombres }} {{ alumnoParaVincular()?.apellidos }}</strong>
-              ({{ alumnoParaVincular()?.codigoAlumno }})
-            </div>
-
-            <!-- Seleccionar Apoderado -->
+            <p class="small text-muted mb-3">
+              Asociar padre/tutor legal al estudiante <strong>{{ alumnoParaVincular()?.nombres }} {{ alumnoParaVincular()?.apellidos }}</strong>
+            </p>
             <div class="mb-3">
-              <label class="form-label fw-medium">Apoderado Registrado <span class="text-danger">*</span></label>
+              <label class="form-label fw-medium">Seleccionar Apoderado <span class="text-danger">*</span></label>
               <select class="form-select" formControlName="apoderadoId">
-                <option [ngValue]="null">-- Seleccione un apoderado --</option>
+                <option [ngValue]="null">-- Seleccione --</option>
                 @for (ap of apoderados(); track ap.id) {
-                  <option [ngValue]="ap.id">
-                    {{ ap.nombres }} {{ ap.apellidos }} (Doc: {{ ap.documento }})
-                  </option>
+                  <option [ngValue]="ap.id">{{ ap.nombres }} {{ ap.apellidos }} (DNI: {{ ap.documento }})</option>
                 }
               </select>
             </div>
-
-            <!-- Parentesco -->
             <div class="mb-3">
               <label class="form-label fw-medium">Parentesco <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control"
-                placeholder="Ej. Madre, Padre, Tutor, Tía"
-                formControlName="parentesco"
-              />
+              <input type="text" class="form-control" formControlName="parentesco" placeholder="Ej. Padre, Madre, Tío" />
             </div>
-
-            <!-- Contacto Principal -->
-            <div class="form-check form-switch mb-2">
-              <input class="form-check-input" type="checkbox" id="contactoPrincipal" formControlName="contactoPrincipal">
-              <label class="form-check-label" for="contactoPrincipal">Es el contacto principal para emergencias</label>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" formControlName="contactoPrincipal" id="chkPrinc" />
+              <label class="form-check-label small" for="chkPrinc">Es el contacto principal de emergencia</label>
             </div>
           </div>
-
           <div class="modal-footer bg-light">
             <button type="button" class="btn btn-outline-secondary" (click)="cerrarModalVincular()">Cancelar</button>
-            <button type="submit" class="btn btn-success">
-              <i class="bi bi-check-lg me-1"></i> Guardar Vínculo
-            </button>
+            <button type="submit" class="btn btn-success"><i class="bi bi-save me-1"></i> Vincular</button>
           </div>
         </form>
       </div>
@@ -336,14 +711,13 @@
   </div>
 }
 
-<!-- MODAL VER NOTAS DEL ALUMNO -->
 @if (modalNotasAbierto()) {
   <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
       <div class="modal-content border-0 shadow">
-        <div class="modal-header bg-dark text-white">
+        <div class="modal-header bg-primary text-white">
           <h5 class="modal-title fw-bold">
-            <i class="bi bi-award-fill text-warning me-2"></i> Calificaciones de {{ alumnoSeleccionadoNotas()?.nombres }} {{ alumnoSeleccionadoNotas()?.apellidos }}
+            <i class="bi bi-award-fill me-2"></i> Calificaciones de {{ alumnoSeleccionadoNotas()?.nombres }} {{ alumnoSeleccionadoNotas()?.apellidos }}
           </h5>
           <button type="button" class="btn-close btn-close-white" (click)="cerrarModalNotas()"></button>
         </div>
@@ -351,36 +725,37 @@
           @if (cargandoNotas()) {
             <div class="text-center py-4">
               <div class="spinner-border text-primary" role="status"></div>
-              <p class="mt-2 text-muted small">Cargando libreta de notas...</p>
+              <p class="small text-muted mt-2">Cargando notas...</p>
             </div>
           } @else if (notasAlumno().length === 0) {
-            <div class="alert alert-info mb-0">
-              <i class="bi bi-info-circle me-2"></i> No se registran calificaciones para este alumno todavía.
+            <div class="text-center py-4 text-muted">
+              <i class="bi bi-journal-x fs-2 d-block mb-2"></i>
+              No se han registrado notas para este estudiante aún.
             </div>
           } @else {
             <div class="table-responsive">
-              <table class="table table-bordered align-middle">
+              <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                   <tr>
                     <th>Curso</th>
-                    <th class="text-center">Periodo</th>
-                    <th class="text-center">Nota (0-20)</th>
                     <th>Docente</th>
+                    <th class="text-center">Periodo</th>
+                    <th class="text-center">Nota</th>
                     <th>Observación</th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (n of notasAlumno(); track n.id) {
                     <tr>
-                      <td class="fw-semibold">{{ n.curso }}</td>
-                      <td class="text-center"><span class="badge bg-secondary">Bimestre {{ n.periodo }}</span></td>
+                      <td class="fw-bold">{{ n.curso }}</td>
+                      <td class="small text-muted">{{ n.docente }}</td>
+                      <td class="text-center"><span class="badge bg-light text-dark border">{{ n.periodo }}° Bimestre</span></td>
                       <td class="text-center">
-                        <span class="badge fs-6" [ngClass]="n.nota >= 11 ? 'bg-success' : 'bg-danger'">
+                        <span class="fs-6 fw-bold" [class.text-success]="n.nota >= 14" [class.text-primary]="n.nota >= 11 && n.nota < 14" [class.text-danger]="n.nota < 11">
                           {{ n.nota }}
                         </span>
                       </td>
-                      <td><small>{{ n.docente }}</small></td>
-                      <td><small class="text-muted">{{ n.observacion || '-' }}</small></td>
+                      <td class="small text-muted">{{ n.observacion || '-' }}</td>
                     </tr>
                   }
                 </tbody>

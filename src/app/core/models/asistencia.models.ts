@@ -7,11 +7,21 @@ export interface AsistenciaRequest {
   observacion?: string;
 }
 
+export type EstadoJustificacion = 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA';
+
+export const ETIQUETA_JUSTIFICACION: Record<EstadoJustificacion, string> = {
+  PENDIENTE: 'Pendiente de revisión',
+  ACEPTADA: 'Aceptada',
+  RECHAZADA: 'Rechazada'
+};
+
 export interface AsistenciaResponse {
   id: number;
   matriculaId: number;
   codigoAlumno: string;
   alumno: string;
+  motivoJustificacion?: string | null;
+  estadoJustificacion?: EstadoJustificacion | null;
   fecha: string;
   estado: EstadoAsistencia;
   observacion?: string;

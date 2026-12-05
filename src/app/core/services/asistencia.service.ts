@@ -18,4 +18,20 @@ export class AsistenciaService {
   registrarAsistencia(data: AsistenciaRequest): Observable<AsistenciaResponse> {
     return this.http.post<AsistenciaResponse>(this.apiUrl, data);
   }
+
+  solicitarJustificacion(id: number, motivo: string): Observable<AsistenciaResponse> {
+    return this.http.post<AsistenciaResponse>(`${this.apiUrl}/${id}/justificacion`, { motivo });
+  }
+
+  revisarJustificacion(id: number, aceptada: boolean): Observable<AsistenciaResponse> {
+    return this.http.patch<AsistenciaResponse>(`${this.apiUrl}/${id}/justificacion`, { aceptada });
+  }
+
+  getAsistenciasPorMatricula(matriculaId: number): Observable<AsistenciaResponse[]> {
+    return this.http.get<AsistenciaResponse[]>(`${this.apiUrl}/matricula/${matriculaId}`);
+  }
+
+  getAsistenciasPorAlumno(alumnoId: number): Observable<AsistenciaResponse[]> {
+    return this.http.get<AsistenciaResponse[]>(`${this.apiUrl}/alumno/${alumnoId}`);
+  }
 }
