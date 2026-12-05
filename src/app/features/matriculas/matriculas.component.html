@@ -1,21 +1,23 @@
 ﻿<div class="container-fluid p-0">
-  <div class="d-flex justify-content-between align-items-center mb-4">
+  <!-- Encabezado -->
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
     <div>
       <h3 class="fw-bold mb-1 text-dark">
         <i class="bi bi-card-checklist text-danger me-2"></i> Gestión de Matrículas
       </h3>
       <p class="text-muted mb-0 small">
-        Asignación de alumnos a aulas por año lectivo &bull; Tabla <code>matriculas</code>
+        Asignación y control de estudiantes matriculados por grado, sección y año lectivo
       </p>
     </div>
 
     @if (authService.hasRole('ADMIN')) {
-      <button (click)="abrirModal()" class="btn btn-primary d-flex align-items-center shadow-sm">
+      <button (click)="abrirModal()" class="btn btn-primary d-flex align-items-center shadow-sm align-self-start align-self-md-auto">
         <i class="bi bi-plus-circle me-2"></i> Nueva Matrícula
       </button>
     }
   </div>
 
+  <!-- Alertas -->
   @if (mensajeExito()) {
     <div class="alert alert-success alert-dismissible fade show shadow-sm">
       <i class="bi bi-check-circle-fill me-2"></i> {{ mensajeExito() }}
@@ -30,12 +32,163 @@
     </div>
   }
 
+  <!-- Tarjetas de Resumen -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 kpi-card border-start border-4 border-success">
+        <div class="card-body py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-muted small fw-semibold">Matrículas Activas</div>
+            <div class="fs-4 fw-bold text-dark">{{ totalActivas() }}</div>
+          </div>
+          <div class="bg-success-subtle text-success p-2 rounded-circle">
+            <i class="bi bi-person-check-fill fs-5"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 kpi-card border-start border-4 border-warning">
+        <div class="card-body py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-muted small fw-semibold">Por Matricular</div>
+            <div class="fs-4 fw-bold text-dark">{{ alumnosSinMatricula().length }}</div>
+          </div>
+          <div class="bg-warning-subtle text-warning p-2 rounded-circle">
+            <i class="bi bi-person-plus-fill fs-5"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 kpi-card border-start border-4 border-primary">
+        <div class="card-body py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-muted small fw-semibold">Aulas Activas</div>
+            <div class="fs-4 fw-bold text-dark">{{ aulasConMatriculasCount() }}</div>
+          </div>
+          <div class="bg-primary-subtle text-primary p-2 rounded-circle">
+            <i class="bi bi-door-open-fill fs-5"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 kpi-card border-start border-4 border-info">
+        <div class="card-body py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-muted small fw-semibold">Mostrando</div>
+            <div class="fs-4 fw-bold text-dark">{{ matriculasFiltradas().length }}</div>
+          </div>
+          <div class="bg-info-subtle text-info p-2 rounded-circle">
+            <i class="bi bi-funnel-fill fs-5"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra de Filtros y Ordenamiento -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body py-3">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label small fw-semibold text-muted mb-1">Buscar estudiante o código</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light border-end-0">
+              <i class="bi bi-search text-muted"></i>
+            </span>
+            <input
+              type="text"
+              class="form-control border-start-0"
+              placeholder="Ej. Mateo, AL-2026-001, #3..."
+              [ngModel]="busqueda()"
+              (ngModelChange)="busqueda.set($event)"
+            />
+          </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-md-3">
+          <label class="form-label small fw-semibold text-muted mb-1">Filtrar por Aula</label>
+          <select
+            class="form-select form-select-sm"
+            [ngModel]="filtroAulaId()"
+            (ngModelChange)="filtroAulaId.set($event)"
+          >
+            <option [ngValue]="'TODAS'">Todas las aulas ({{ aulas().length }})</option>
+            @for (au of aulasOrdenadas(); track au.id) {
+              <option [ngValue]="au.id">
+                {{ au.grado }} "{{ au.seccion }}" ({{ getOcupacionAula(au.id) }}/{{ au.capacidad }})
+              </option>
+            }
+          </select>
+        </div>
+
+        <div class="col-6 col-sm-3 col-md-2">
+          <label class="form-label small fw-semibold text-muted mb-1">Estado</label>
+          <select
+            class="form-select form-select-sm"
+            [ngModel]="filtroEstado()"
+            (ngModelChange)="filtroEstado.set($event)"
+          >
+            <option [ngValue]="'TODOS'">Todos</option>
+            <option [ngValue]="'ACTIVA'">ACTIVA</option>
+            <option [ngValue]="'RETIRADA'">RETIRADA</option>
+            <option [ngValue]="'FINALIZADA'">FINALIZADA</option>
+          </select>
+        </div>
+
+        <div class="col-6 col-sm-3 col-md-3">
+          <label class="form-label small fw-semibold text-muted mb-1">Ordenar por</label>
+          <div class="d-flex gap-2">
+            <select
+              class="form-select form-select-sm"
+              [ngModel]="ordenPor()"
+              (ngModelChange)="ordenPor.set($event)"
+            >
+              <option [ngValue]="'id_asc'">N° Matrícula (1 → N)</option>
+              <option [ngValue]="'id_desc'">Más recientes primero</option>
+              <option [ngValue]="'grado'">Grado y Sección</option>
+              <option [ngValue]="'alumno'">Estudiante (A - Z)</option>
+              <option [ngValue]="'fecha_desc'">Fecha de matrícula</option>
+            </select>
+            @if (busqueda() || filtroAulaId() !== 'TODAS' || filtroEstado() !== 'TODOS' || ordenPor() !== 'id_asc') {
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm"
+                title="Restablecer filtros"
+                (click)="limpiarFiltros()"
+              >
+                <i class="bi bi-arrow-counterclockwise"></i>
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla de Matrículas -->
   <div class="card border-0 shadow-sm">
     <div class="card-body p-0">
       @if (isLoading()) {
         <div class="text-center py-5">
           <div class="spinner-border text-primary" role="status"></div>
           <p class="mt-2 text-muted small">Cargando matrículas...</p>
+        </div>
+      } @else if (matriculasFiltradas().length === 0) {
+        <div class="text-center py-5 px-3">
+          <i class="bi bi-inbox fs-1 text-muted d-block mb-2"></i>
+          <h6 class="fw-semibold text-dark mb-1">No se encontraron matrículas</h6>
+          <p class="text-muted small mb-3">Prueba ajustando los filtros de búsqueda o registra una nueva matrícula.</p>
+          @if (busqueda() || filtroAulaId() !== 'TODAS' || filtroEstado() !== 'TODOS') {
+            <button type="button" class="btn btn-outline-primary btn-sm" (click)="limpiarFiltros()">
+              Limpiar filtros
+            </button>
+          }
         </div>
       } @else {
         <div class="table-responsive">
@@ -52,16 +205,29 @@
               </tr>
             </thead>
             <tbody>
-              @for (m of matriculas(); track m.id) {
+              @for (m of matriculasFiltradas(); track m.id) {
                 <tr>
-                  <td class="ps-4 fw-bold">#{{ m.id }}</td>
-                  <td class="text-primary fw-semibold">{{ m.codigoAlumno }}</td>
-                  <td class="fw-semibold">{{ m.alumno }}</td>
-                  <td>{{ m.grado }} - Sección "{{ m.seccion }}"</td>
+                  <td class="ps-4">
+                    <span class="badge bg-light text-dark border fw-bold">#{{ m.id }}</span>
+                  </td>
+                  <td class="text-primary fw-semibold font-monospace small">{{ m.codigoAlumno }}</td>
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="avatar-iniciales bg-primary-subtle text-primary">
+                        {{ getIniciales(m.alumno) }}
+                      </span>
+                      <span class="fw-semibold text-dark">{{ m.alumno }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="badge bg-light text-dark border fw-medium">
+                      <i class="bi bi-door-closed me-1 text-muted"></i>{{ m.grado }} - Sección "{{ m.seccion }}"
+                    </span>
+                  </td>
                   <td><span class="badge bg-secondary">Año {{ m.anio }}</span></td>
-                  <td>{{ m.fechaMatricula }}</td>
+                  <td class="text-muted small">{{ m.fechaMatricula }}</td>
                   <td class="text-end pe-4">
-                    <span class="badge bg-success-subtle text-success border border-success">
+                    <span class="badge" [ngClass]="getEstadoBadgeClass(m.estado)">
                       {{ m.estado }}
                     </span>
                   </td>
@@ -78,43 +244,177 @@
 <!-- Modal Nueva Matrícula -->
 @if (modalAbierto()) {
   <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content border-0 shadow">
-        <div class="modal-header bg-primary-custom text-white">
-          <h5 class="modal-title fw-bold"><i class="bi bi-plus-circle me-1"></i> Matricular Alumno</h5>
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <form [formGroup]="matForm" (ngSubmit)="guardar()" class="modal-content border-0 shadow-lg">
+        <div class="modal-header bg-primary-custom text-white py-2 px-3">
+          <div>
+            <h5 class="modal-title fw-bold mb-0">
+              <i class="bi bi-person-plus-fill me-2"></i> Nueva Matrícula Escolar
+            </h5>
+            <small class="text-white-50">Selecciona al estudiante pendiente y asígnalo a su aula de destino</small>
+          </div>
           <button type="button" class="btn-close btn-close-white" (click)="cerrarModal()"></button>
         </div>
-        <form [formGroup]="matForm" (ngSubmit)="guardar()">
-          <div class="modal-body p-4">
-            <div class="mb-3">
-              <label class="form-label fw-medium">Seleccionar Alumno (Estado ACTIVO) <span class="text-danger">*</span></label>
-              <select class="form-select" formControlName="alumnoId">
-                <option [ngValue]="null">-- Seleccione alumno --</option>
-                @for (al of alumnos(); track al.id) {
-                  <option [ngValue]="al.id">{{ al.apellidos }}, {{ al.nombres }} ({{ al.codigoAlumno }})</option>
+
+        <div class="modal-body p-3 p-md-4">
+            <!-- PASO 1: Seleccionar Alumno sin Matrícula -->
+            <div class="mb-4">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="step-badge">1</span>
+                  <h6 class="fw-bold mb-0 text-dark">Selecciona al Alumno sin Matrícula</h6>
+                </div>
+                <span class="badge bg-primary-subtle text-primary px-2 py-1">
+                  {{ alumnosDisponiblesModal().length }} disponibles
+                </span>
+              </div>
+
+              @if (alumnosDisponiblesModal().length === 0) {
+                <div class="alert alert-warning small mb-0 d-flex align-items-center">
+                  <i class="bi bi-check2-all fs-5 me-2"></i>
+                  <span>Todos los alumnos activos ya cuentan con una matrícula registrada.</span>
+                </div>
+              } @else {
+                <div class="input-group input-group-sm mb-2">
+                  <span class="input-group-text bg-light border-end-0">
+                    <i class="bi bi-search text-muted"></i>
+                  </span>
+                  <input
+                    type="text"
+                    class="form-control border-start-0"
+                    placeholder="Buscar por apellidos, nombres o código..."
+                    [ngModel]="busquedaModalAlumno()"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="busquedaModalAlumno.set($event)"
+                  />
+                </div>
+
+                @if (alumnosModalFiltrados().length === 0) {
+                  <div class="text-center py-3 border rounded-3 bg-light text-muted small">
+                    No hay alumnos disponibles que coincidan con "{{ busquedaModalAlumno() }}".
+                  </div>
+                } @else {
+                  <div class="lista-alumnos-scroll">
+                    <div class="row g-2">
+                      @for (al of alumnosModalFiltrados(); track al.id) {
+                        <div class="col-12 col-md-6">
+                          <div
+                            class="selector-card d-flex align-items-center justify-content-between gap-2"
+                            [class.selected]="alumnoSeleccionadoModal() === al.id"
+                            (click)="seleccionarAlumnoModal(al.id)"
+                          >
+                            <div class="d-flex align-items-center gap-2 min-w-0">
+                              <span class="avatar-iniciales bg-primary-subtle text-primary">
+                                {{ getIniciales(al.nombres + ' ' + al.apellidos) }}
+                              </span>
+                              <div class="min-w-0">
+                                <div class="fw-semibold text-dark small text-truncate">
+                                  {{ al.apellidos }}, {{ al.nombres }}
+                                </div>
+                                <div class="text-muted font-monospace" style="font-size: 0.72rem;">
+                                  {{ al.codigoAlumno }}
+                                </div>
+                              </div>
+                            </div>
+                            @if (alumnoSeleccionadoModal() === al.id) {
+                              <i class="bi bi-check-circle-fill text-danger fs-5 flex-shrink-0"></i>
+                            } @else {
+                              <i class="bi bi-circle text-muted flex-shrink-0"></i>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  </div>
                 }
-              </select>
+              }
             </div>
+
+            <!-- PASO 2: Seleccionar Aula de Destino -->
             <div class="mb-3">
-              <label class="form-label fw-medium">Seleccionar Aula de Destino <span class="text-danger">*</span></label>
-              <select class="form-select" formControlName="aulaId">
-                <option [ngValue]="null">-- Seleccione aula --</option>
-                @for (au of aulas(); track au.id) {
-                  <option [ngValue]="au.id">{{ au.grado }} - Sección "{{ au.seccion }}" (Año {{ au.anio }} &bull; Capacidad: {{ au.capacidad }})</option>
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="step-badge">2</span>
+                <h6 class="fw-bold mb-0 text-dark">Selecciona el Aula de Destino</h6>
+              </div>
+
+              <div class="row g-2">
+                @for (au of aulasOrdenadas(); track au.id) {
+                  @let ocupados = getOcupacionAula(au.id);
+                  @let lleno = ocupados >= au.capacidad;
+                  @let porcentaje = getPorcentajeOcupacion(au);
+                  <div class="col-12 col-md-6">
+                    <div
+                      class="selector-card h-100"
+                      [class.selected]="aulaSeleccionadaModal() === au.id"
+                      [class.disabled]="lleno"
+                      (click)="seleccionarAulaModal(au)"
+                    >
+                      <div class="d-flex justify-content-between align-items-start mb-1">
+                        <div>
+                          <div class="fw-bold text-dark small">
+                            {{ au.grado }} - Sección "{{ au.seccion }}"
+                          </div>
+                          <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">
+                            Año {{ au.anio }}
+                          </span>
+                        </div>
+                        @if (aulaSeleccionadaModal() === au.id) {
+                          <i class="bi bi-check-circle-fill text-danger fs-5"></i>
+                        } @else if (lleno) {
+                          <span class="badge bg-danger">Aforo lleno</span>
+                        } @else {
+                          <span class="badge bg-success-subtle text-success">
+                            {{ au.capacidad - ocupados }} cupos
+                          </span>
+                        }
+                      </div>
+
+                      <div class="progress mt-2" style="height: 5px;">
+                        <div
+                          class="progress-bar"
+                          [class.bg-success]="porcentaje < 80"
+                          [class.bg-warning]="porcentaje >= 80 && porcentaje < 100"
+                          [class.bg-danger]="porcentaje >= 100"
+                          [style.width.%]="porcentaje"
+                        ></div>
+                      </div>
+                      <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                        {{ ocupados }} / {{ au.capacidad }} estudiantes matriculados
+                      </div>
+                    </div>
+                  </div>
                 }
-              </select>
+              </div>
             </div>
-            <div class="alert alert-info small mb-0">
-              <i class="bi bi-info-circle me-1"></i>
-              <strong>Regla de negocio:</strong> El sistema validará automáticamente que el alumno no tenga ya una matrícula activa en el mismo año lectivo y que el aula no supere su aforo.
-            </div>
+
+            <!-- Resumen de Confirmación -->
+            @if (resumenMatriculaModal(); as res) {
+              <div class="alert alert-success border-0 shadow-sm small mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-check-circle-fill fs-5"></i>
+                <div>
+                  Listo para matricular a <strong>{{ res.alumno.apellidos }}, {{ res.alumno.nombres }}</strong>
+                  en <strong>{{ res.aula.grado }} - Sección "{{ res.aula.seccion }}" (Año {{ res.aula.anio }})</strong>.
+                </div>
+              </div>
+            } @else {
+              <div class="text-muted small d-flex align-items-center gap-1 pt-1">
+                <i class="bi bi-info-circle text-primary"></i>
+                <span>Solo se listan alumnos activos sin matrícula vigente. Completa ambos pasos para registrar.</span>
+              </div>
+            }
           </div>
-          <div class="modal-footer bg-light">
+
+          <div class="modal-footer bg-light py-2 px-3">
             <button type="button" class="btn btn-outline-secondary" (click)="cerrarModal()">Cancelar</button>
-            <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle me-1"></i> Registrar Matrícula</button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="matForm.invalid || alumnosDisponiblesModal().length === 0"
+            >
+              <i class="bi bi-check-circle me-1"></i> Registrar Matrícula
+            </button>
           </div>
-        </form>
-      </div>
+      </form>
     </div>
   </div>
 }

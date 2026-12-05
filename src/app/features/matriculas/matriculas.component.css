@@ -1,1 +1,66 @@
-﻿
+﻿.avatar-iniciales {
+  width: 34px;
+  height: 34px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kpi-card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+}
+
+.step-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #9e1b1b;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.selector-card {
+  border: 1.5px solid #e5e7eb;
+  border-radius: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  cursor: pointer;
+  background-color: #fff;
+  transition: all 0.15s ease;
+}
+
+.selector-card:hover:not(.disabled) {
+  border-color: #9e1b1b;
+  background-color: #fff9f9;
+}
+
+.selector-card.selected {
+  border-color: #9e1b1b;
+  background-color: #fef2f2;
+  box-shadow: 0 0 0 2px rgba(158, 27, 27, 0.14);
+}
+
+.selector-card.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background-color: #f8f9fa;
+}
+
+.lista-alumnos-scroll {
+  max-height: 175px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 3px;
+}
