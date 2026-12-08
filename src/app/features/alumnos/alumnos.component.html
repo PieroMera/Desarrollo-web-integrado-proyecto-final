@@ -373,51 +373,9 @@
           <!-- PESTAÑA 4: HORARIO ESCOLAR SEMANAL            -->
           <!-- ============================================== -->
           @if (tabApoderado() === 'horario') {
-            <div class="d-flex justify-content-between align-items-center mb-3">
-              <div>
-                <h6 class="fw-bold mb-0 text-dark">
-                  <i class="bi bi-clock-history text-danger me-1"></i>
-                  Horario de Clases &bull; {{ aulaHijo()?.grado }} "{{ aulaHijo()?.seccion }}" (Turno Mañana)
-                </h6>
-                <small class="text-muted">Lunes a Viernes de 08:00 AM a 01:00 PM</small>
-              </div>
-              <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
-                <i class="bi bi-printer me-1"></i> Imprimir Horario
-              </button>
-            </div>
-
-            <div class="table-responsive border rounded">
-              <table class="table table-bordered text-center align-middle mb-0">
-                <thead class="table-dark">
-                  <tr>
-                    <th style="width: 140px;">Hora</th>
-                    <th>Lunes</th>
-                    <th>Martes</th>
-                    <th>Miércoles</th>
-                    <th>Jueves</th>
-                    <th>Viernes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (bloque of horarioSemanalHijo(); track bloque.hora) {
-                    <tr [class.table-warning]="bloque.esRecreo">
-                      <td class="fw-bold bg-light text-secondary">{{ bloque.hora }}</td>
-                      @if (bloque.esRecreo) {
-                        <td colspan="5" class="fw-bold text-warning-emphasis bg-warning-subtle py-2">
-                          🥪 {{ bloque.lunes }} (30 min)
-                        </td>
-                      } @else {
-                        <td class="fw-semibold text-primary-emphasis">{{ bloque.lunes }}</td>
-                        <td class="fw-semibold text-primary-emphasis">{{ bloque.martes }}</td>
-                        <td class="fw-semibold text-primary-emphasis">{{ bloque.miercoles }}</td>
-                        <td class="fw-semibold text-primary-emphasis">{{ bloque.jueves }}</td>
-                        <td class="fw-semibold text-primary-emphasis">{{ bloque.viernes }}</td>
-                      }
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            @if (hijoSeleccionado(); as hijo) {
+              <app-horario [alumnoId]="hijo.id" />
+            }
           }
         </div>
       </div>
@@ -587,6 +545,11 @@
                     </td>
                     <td class="text-end pe-4">
                       <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" title="Horario semanal"
+                                [attr.aria-label]="'Horario semanal de ' + alumno.nombres + ' ' + alumno.apellidos"
+                                (click)="alumnoHorario.set(alumno)">
+                          <i class="bi bi-clock" aria-hidden="true"></i>
+                        </button>
                         @if (authService.hasAnyRole(['ADMIN', 'DOCENTE'])) {
                           <a class="btn btn-outline-info" routerLink="/dashboard/calificaciones"
                              [queryParams]="{ alumnoId: alumno.id }" title="Calificaciones"
@@ -719,6 +682,21 @@
             <button type="submit" class="btn btn-success"><i class="bi bi-save me-1"></i> Vincular</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+}
+
+@if (alumnoHorario(); as alumno) {
+  <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true"
+       aria-labelledby="titulo-horario-alumno" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header">
+          <h5 class="modal-title" id="titulo-horario-alumno">Horario de {{ alumno.nombres }} {{ alumno.apellidos }}</h5>
+          <button type="button" class="btn-close" aria-label="Cerrar" (click)="alumnoHorario.set(null)"></button>
+        </div>
+        <div class="modal-body"><app-horario [alumnoId]="alumno.id" /></div>
       </div>
     </div>
   </div>

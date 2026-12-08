@@ -78,6 +78,28 @@
 
   <!-- Panel de alumnos matriculados en el aula seleccionada -->
   @if (aulaSeleccionada(); as aula) {
+    <section class="card border-0 shadow-sm mt-4">
+      <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <h5 class="fw-bold mb-0">Horario semanal · {{ aula.grado }} {{ aula.seccion }} · {{ aula.anio }}</h5>
+          @if (authService.hasRole('ADMIN')) {
+            <button type="button" class="btn btn-sm btn-outline-primary" (click)="abrirModalAsignar(aula.id)">
+              <i class="bi bi-journal-plus me-1" aria-hidden="true"></i> Asignar curso a esta aula
+            </button>
+          }
+        </div>
+        @if (asignacionesDelAula().length) {
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <span class="small fw-semibold">Cursos asignados</span>
+            @for (asignacion of asignacionesDelAula(); track asignacion.id) {
+              <span class="badge text-bg-light border">{{ asignacion.curso }} · {{ asignacion.docente }}</span>
+            }
+          </div>
+        }
+        <app-horario [aulaId]="aula.id" [editable]="authService.hasRole('ADMIN')"
+                     [asignaciones]="asignacionesDelAula()" />
+      </div>
+    </section>
     <div class="card border-0 shadow-sm mt-4 border-start border-4 border-primary">
       <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
         <div>
@@ -88,11 +110,6 @@
           <small class="text-muted">Total: {{ alumnosDelAula().length }} de {{ aula.capacidad }} vacantes ocupadas</small>
         </div>
         <div class="d-flex gap-2 align-items-center">
-          @if (authService.hasRole('ADMIN')) {
-            <button class="btn btn-sm btn-primary" (click)="abrirModalAsignar(aula.id)">
-              <i class="bi bi-journal-plus me-1"></i> Asignar Curso a esta Aula
-            </button>
-          }
           <button class="btn btn-sm btn-outline-secondary" (click)="aulaSeleccionada.set(null)">
             <i class="bi bi-x-lg me-1"></i> Cerrar detalle
           </button>
@@ -197,9 +214,17 @@
         </div>
         <form [formGroup]="asignarForm" (ngSubmit)="guardarAsignacion()">
           <div class="modal-body p-4">
+            @if (errorAsignacion()) {
+              <div class="alert alert-danger" role="alert">{{ errorAsignacion() }}</div>
+              @if (!opcionesListas() && !cargandoOpciones()) {
+                <button type="button" class="btn btn-outline-secondary btn-sm mb-3"
+                        (click)="cargarOpcionesAsignacion()">Volver a cargar</button>
+              }
+            }
+            <fieldset [disabled]="guardandoAsignacion()">
             <div class="mb-3">
-              <label class="form-label fw-medium">Aula / Sección de Destino <span class="text-danger">*</span></label>
-              <select class="form-select" formControlName="aulaId">
+              <label for="asignacion-aula" class="form-label fw-medium">Aula / Sección de Destino <span class="text-danger">*</span></label>
+              <select id="asignacion-aula" class="form-select" formControlName="aulaId">
                 <option [ngValue]="null">-- Seleccionar Aula --</option>
                 @for (au of aulas(); track au.id) {
                   <option [ngValue]="au.id">{{ au.grado }} - Sección "{{ au.seccion }}" (Año {{ au.anio }})</option>
@@ -208,18 +233,18 @@
             </div>
 
             <div class="mb-3">
-              <label class="form-label fw-medium">Curso a Dictar <span class="text-danger">*</span></label>
-              <select class="form-select" formControlName="cursoId">
-                <option [ngValue]="null">-- Seleccionar Curso --</option>
-                @for (c of cursos(); track c.id) {
+              <label for="asignacion-curso" class="form-label fw-medium">Curso a dictar <span class="text-danger">*</span></label>
+              <select id="asignacion-curso" class="form-select" formControlName="cursoId">
+                <option [ngValue]="null">Seleccionar curso</option>
+                @for (c of cursosPorAsignar(); track c.id) {
                   <option [ngValue]="c.id">{{ c.nombre }} ({{ c.codigo }})</option>
                 }
               </select>
             </div>
 
             <div class="mb-3">
-              <label class="form-label fw-medium">Docente Responsable <span class="text-danger">*</span></label>
-              <select class="form-select" formControlName="docenteId">
+              <label for="asignacion-docente" class="form-label fw-medium">Docente responsable <span class="text-danger">*</span></label>
+              <select id="asignacion-docente" class="form-select" formControlName="docenteId">
                 <option [ngValue]="null">-- Seleccionar Docente --</option>
                 @for (d of docentes(); track d.id) {
                   <option [ngValue]="d.id">{{ d.nombres }} {{ d.apellidos }} ({{ d.especialidad || 'Primaria' }})</option>
@@ -227,14 +252,19 @@
               </select>
             </div>
 
-            <div class="alert alert-info small mb-0">
-              <i class="bi bi-info-circle me-1"></i>
-              Al asignar el curso a esta aula, todos los alumnos de la sección llevarán esta materia automáticamente y el docente seleccionado podrá calificar y pasar asistencia.
-            </div>
+            @if (cargandoOpciones()) {
+              <p class="text-muted small mb-0" role="status">Cargando cursos disponibles…</p>
+            } @else if (opcionesListas() && asignarForm.controls.aulaId.value && !cursosPorAsignar().length) {
+              <p class="text-muted small mb-0">Todos los cursos disponibles ya están asignados a esta sección.</p>
+            }
+            </fieldset>
           </div>
           <div class="modal-footer bg-light">
             <button type="button" class="btn btn-outline-secondary" (click)="cerrarModalAsignar()">Cancelar</button>
-            <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle me-1"></i> Asignar Curso</button>
+            <button type="submit" class="btn btn-primary"
+                    [disabled]="!opcionesListas() || asignarForm.invalid || guardandoAsignacion()">
+              {{ guardandoAsignacion() ? 'Asignando…' : 'Asignar curso' }}
+            </button>
           </div>
         </form>
       </div>

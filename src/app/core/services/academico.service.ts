@@ -3,6 +3,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
   AnioLectivoResponse,
+  BloqueHorario,
+  BloqueHorarioRequest,
   GradoResponse,
   AulaRequest,
   AulaResponse,
@@ -18,6 +20,23 @@ import {
 export class AcademicoService {
   private http = inject(HttpClient);
   private baseUrl = 'http://localhost:8080/api/v1';
+
+  getHorarioAula(aulaId: number): Observable<BloqueHorario[]> {
+    return this.http.get<BloqueHorario[]>(`${this.baseUrl}/aulas/${aulaId}/horario`);
+  }
+
+  getHorarioAlumno(alumnoId: number): Observable<BloqueHorario[]> {
+    return this.http.get<BloqueHorario[]>(`${this.baseUrl}/alumnos/${alumnoId}/horario`);
+  }
+
+  guardarBloqueHorario(aulaId: number, datos: BloqueHorarioRequest, id?: number): Observable<BloqueHorario> {
+    const url = `${this.baseUrl}/aulas/${aulaId}/horario`;
+    return id ? this.http.put<BloqueHorario>(`${url}/${id}`, datos) : this.http.post<BloqueHorario>(url, datos);
+  }
+
+  eliminarBloqueHorario(aulaId: number, id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/aulas/${aulaId}/horario/${id}`);
+  }
 
   getCursos(): Observable<CursoResponse[]> {
     return this.http.get<CursoResponse[]>(`${this.baseUrl}/cursos`);

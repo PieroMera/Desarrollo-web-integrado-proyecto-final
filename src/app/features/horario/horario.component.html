@@ -1,0 +1,107 @@
+@if (cargando()) {
+  <p class="text-muted mb-0" role="status">Cargando horario…</p>
+} @else if (errorCarga()) {
+  <div class="alert alert-danger mb-0" role="alert">{{ errorCarga() }}</div>
+} @else {
+  @if (editable()) {
+    <div class="mb-3">
+      <button class="btn btn-primary btn-sm" type="button" (click)="abrirFormulario()"
+              [disabled]="guardando() || !asignaciones().length">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Agregar clase
+      </button>
+      @if (!asignaciones().length) {
+        <p class="small text-muted mb-0 mt-2">Asigna primero un curso y un docente a esta sección.</p>
+      }
+    </div>
+
+    @if (mostrarFormulario()) {
+      <form [formGroup]="form" (ngSubmit)="guardar()" class="border rounded bg-light p-3 mb-3">
+        <h6 class="fw-semibold">{{ editando() ? 'Editar clase' : 'Nueva clase' }}</h6>
+        <fieldset [disabled]="guardando()">
+          <div class="row g-3">
+            <label class="col-12 col-lg-5">
+              <span class="form-label d-block">Curso y docente</span>
+              <select class="form-select" formControlName="asignacionId">
+                <option [ngValue]="null">Seleccionar asignación</option>
+                @for (asignacion of asignaciones(); track asignacion.id) {
+                  <option [ngValue]="asignacion.id">{{ asignacion.curso }} · {{ asignacion.docente }}</option>
+                }
+              </select>
+            </label>
+            <label class="col-12 col-sm-4 col-lg-3">
+              <span class="form-label d-block">Día</span>
+              <select class="form-select" formControlName="dia">
+                @for (dia of dias; track dia; let indice = $index) {
+                  <option [ngValue]="indice + 1">{{ dia }}</option>
+                }
+              </select>
+            </label>
+            <label class="col-6 col-sm-4 col-lg-2">
+              <span class="form-label d-block">Inicio</span>
+              <input type="time" class="form-control" formControlName="inicio">
+            </label>
+            <label class="col-6 col-sm-4 col-lg-2">
+              <span class="form-label d-block">Fin</span>
+              <input type="time" class="form-control" formControlName="fin">
+            </label>
+          </div>
+          @if (conflictoBorrador()) {
+            <p class="text-danger small mt-3 mb-0" role="status">{{ conflictoBorrador() }}</p>
+          }
+          <div class="d-flex gap-2 mt-3">
+            <button class="btn btn-primary btn-sm" type="submit"
+                    [disabled]="form.invalid || !!conflictoBorrador()">Guardar clase</button>
+            <button class="btn btn-outline-secondary btn-sm" type="button"
+                    (click)="mostrarFormulario.set(false); errorEdicion.set('')">Cancelar</button>
+          </div>
+        </fieldset>
+      </form>
+    }
+
+    @if (errorEdicion()) {
+      <div class="alert alert-danger" role="alert">{{ errorEdicion() }}</div>
+    }
+  }
+
+  <div class="semana-horario" aria-label="Horario de lunes a viernes">
+    @for (dia of semana(); track dia.nombre) {
+      <section class="dia-horario border rounded p-2">
+        <h6 class="fw-bold border-bottom pb-2 mb-2">{{ dia.nombre }}</h6>
+        @for (clase of dia.tarjetas; track clase.id) {
+          <article class="clase-horario rounded shadow-sm p-2 mb-2"
+                   [class.bg-white]="!clase.borrador"
+                   [class.clase-borrador]="clase.borrador"
+                   [class.clase-borrador-invalida]="clase.borrador && conflictoBorrador()">
+            @if (clase.borrador) {
+              <span class="badge text-bg-light border mb-1">Sin guardar</span>
+            }
+            <div class="small fw-semibold text-primary-emphasis">
+              {{ clase.inicio || 'Inicio' }} – {{ clase.fin || 'Fin' }}
+            </div>
+            <div class="fw-semibold">{{ clase.curso }}</div>
+            @if (clase.docente) {
+              <div class="small text-muted">{{ clase.docente }}</div>
+            }
+            @if (editable() && clase.id !== null) {
+              <div class="d-flex flex-wrap gap-1 mt-2">
+                @if (porEliminar() === clase.id) {
+                  <button class="btn btn-danger btn-sm" type="button" [disabled]="guardando()"
+                          (click)="eliminar(clase.id)">Confirmar</button>
+                  <button class="btn btn-outline-secondary btn-sm" type="button" [disabled]="guardando()"
+                          (click)="porEliminar.set(null)">Cancelar</button>
+                } @else {
+                  <button class="btn btn-outline-secondary btn-sm" type="button" [disabled]="guardando()"
+                          (click)="abrirFormulario(clase)">Editar</button>
+                  <button class="btn btn-outline-danger btn-sm" type="button" [disabled]="guardando()"
+                          (click)="porEliminar.set(clase.id); mostrarFormulario.set(false); errorEdicion.set('')">Eliminar</button>
+                }
+              </div>
+            }
+          </article>
+        } @empty {
+          <p class="small text-muted mb-0">Sin clases</p>
+        }
+      </section>
+    }
+  </div>
+}

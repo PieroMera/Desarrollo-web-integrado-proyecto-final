@@ -1,5 +1,8 @@
 ﻿import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { forkJoin } from 'rxjs';
+import { HorarioComponent } from '../horario/horario.component';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AcademicoService } from '../../core/services/academico.service';
 import { MatriculaService } from '../../core/services/matricula.service';
@@ -20,7 +23,7 @@ function normalizar(texto: string): string {
 @Component({
   selector: 'app-aulas',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, HorarioComponent],
   templateUrl: './aulas.component.html',
   styleUrls: ['./aulas.component.css']
 })
@@ -42,7 +45,11 @@ export class AulasComponent implements OnInit {
   aulaSeleccionada = signal<AulaResponse | null>(null);
   isLoading = signal<boolean>(false);
   modalAbierto = signal<boolean>(false);
-  modalAsignarAbierto = signal<boolean>(false);
+  modalAsignarAbierto = signal(false);
+  cargandoOpciones = signal(false);
+  opcionesListas = signal(false);
+  guardandoAsignacion = signal(false);
+  errorAsignacion = signal('');
 
   mensajeExito = signal<string | null>(null);
   mensajeError = signal<string | null>(null);
@@ -67,6 +74,10 @@ export class AulasComponent implements OnInit {
     return this.aulas().filter(a => aulaIds.has(a.id));
   });
 
+  asignacionesDelAula = computed(() =>
+    this.asignaciones().filter(asignacion => asignacion.aulaId === this.aulaSeleccionada()?.id)
+  );
+
   alumnosDelAula = computed(() => {
     const aula = this.aulaSeleccionada();
     if (!aula) return [];
@@ -85,6 +96,23 @@ export class AulasComponent implements OnInit {
     cursoId: [null as number | null, [Validators.required]],
     docenteId: [null as number | null, [Validators.required]]
   });
+
+  private aulaDestino = toSignal(this.asignarForm.controls.aulaId.valueChanges, { initialValue: null });
+
+  cursosPorAsignar = computed(() => {
+    const aulaId = this.aulaDestino();
+    if (!aulaId || !this.opcionesListas()) return [];
+    const yaAsignados = new Set(this.asignaciones()
+      .filter(asignacion => asignacion.aulaId === aulaId)
+      .map(asignacion => asignacion.cursoId));
+    return this.cursos().filter(curso => !yaAsignados.has(curso.id));
+  });
+
+  constructor() {
+    this.asignarForm.controls.aulaId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.asignarForm.controls.cursoId.reset();
+    });
+  }
 
   ngOnInit(): void {
     this.cargarDatos();
@@ -120,17 +148,6 @@ export class AulasComponent implements OnInit {
       error: () => {}
     });
 
-    this.academicoService.getCursos().subscribe({
-      next: (data) => this.cursos.set(data),
-      error: () => {}
-    });
-
-    if (this.authService.hasAnyRole(['ADMIN', 'DIRECTOR'])) {
-      this.docenteService.getDocentes().subscribe({
-        next: (data) => this.docentes.set(data),
-        error: () => {}
-      });
-    }
   }
 
   seleccionarAula(aula: AulaResponse): void {
@@ -171,11 +188,40 @@ export class AulasComponent implements OnInit {
   abrirModalAsignar(aulaId?: number): void {
     this.asignarForm.reset({
       aulaId: aulaId || this.aulaSeleccionada()?.id || this.aulas()[0]?.id || null,
-      cursoId: this.cursos()[0]?.id || null,
-      docenteId: this.docentes()[0]?.id || null
+      cursoId: null,
+      docenteId: null
     });
     this.mensajeError.set(null);
     this.modalAsignarAbierto.set(true);
+    this.cargarOpcionesAsignacion();
+  }
+
+  cargarOpcionesAsignacion(): void {
+    if (this.cargandoOpciones()) return;
+    this.errorAsignacion.set('');
+    this.opcionesListas.set(false);
+    this.cargandoOpciones.set(true);
+    forkJoin({
+      asignaciones: this.academicoService.getAsignaciones(),
+      cursos: this.academicoService.getCursos(),
+      docentes: this.docenteService.getDocentes()
+    }).subscribe({
+      next: ({ asignaciones, cursos, docentes }) => {
+        this.asignaciones.set(asignaciones);
+        this.cursos.set(cursos);
+        this.docentes.set(docentes);
+        this.opcionesListas.set(true);
+        this.cargandoOpciones.set(false);
+        const cursoId = this.asignarForm.controls.cursoId.value;
+        if (cursoId && !this.cursosPorAsignar().some(curso => curso.id === cursoId)) {
+          this.asignarForm.controls.cursoId.reset();
+        }
+      },
+      error: err => {
+        this.errorAsignacion.set(err.error?.message || 'No se pudieron cargar los cursos y docentes.');
+        this.cargandoOpciones.set(false);
+      }
+    });
   }
 
   cerrarModalAsignar(): void {
@@ -183,6 +229,7 @@ export class AulasComponent implements OnInit {
   }
 
   guardarAsignacion(): void {
+    if (this.guardandoAsignacion() || !this.opcionesListas()) return;
     if (this.asignarForm.invalid) {
       this.asignarForm.markAllAsTouched();
       return;
@@ -194,17 +241,24 @@ export class AulasComponent implements OnInit {
       docenteId: Number(this.asignarForm.value.docenteId)
     };
 
+    if (!this.cursosPorAsignar().some(curso => curso.id === payload.cursoId)) {
+      this.errorAsignacion.set('Selecciona un curso disponible para esta sección.');
+      return;
+    }
+
+    this.errorAsignacion.set('');
+    this.guardandoAsignacion.set(true);
     this.academicoService.createAsignacion(payload).subscribe({
       next: (nueva) => {
         this.mensajeExito.set(`Curso "${nueva.curso}" asignado exitosamente al aula ${nueva.aula} con el docente ${nueva.docente}.`);
+        this.asignaciones.update(asignaciones => [...asignaciones, nueva]);
+        this.guardandoAsignacion.set(false);
         this.cerrarModalAsignar();
-        this.academicoService.getAsignaciones().subscribe({
-          next: (data) => this.asignaciones.set(data),
-          error: () => {}
-        });
       },
       error: (err) => {
-        this.mensajeError.set(err.error?.message || 'Error al asignar curso al aula.');
+        this.guardandoAsignacion.set(false);
+        if (err.status === 409) this.cargarOpcionesAsignacion();
+        this.errorAsignacion.set(err.error?.message || 'Error al asignar curso al aula.');
       }
     });
   }

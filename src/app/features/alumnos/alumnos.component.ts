@@ -1,5 +1,6 @@
 ﻿import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HorarioComponent } from '../horario/horario.component';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
 import { AlumnoService } from '../../core/services/alumno.service';
@@ -29,20 +30,11 @@ function normalizar(texto: string): string {
     .trim();
 }
 
-interface BloqueHorario {
-  hora: string;
-  lunes: string;
-  martes: string;
-  miercoles: string;
-  jueves: string;
-  viernes: string;
-  esRecreo?: boolean;
-}
 
 @Component({
   selector: 'app-alumnos',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, HorarioComponent],
   templateUrl: './alumnos.component.html',
   styleUrls: ['./alumnos.component.css']
 })
@@ -274,56 +266,6 @@ export class AlumnosComponent implements OnInit {
     return { total, asistio, tardanza, falta, justificada, porcentaje };
   });
 
-  // Generación del horario semanal escolar para el aula del hijo
-  horarioSemanalHijo = computed((): BloqueHorario[] => {
-    const cursos = this.cursosHijo();
-    const getCurso = (idx: number) => cursos[idx % (cursos.length || 1)]?.cursoNombre || 'Tutoría Escolar';
-
-    return [
-      {
-        hora: '08:00 - 09:30',
-        lunes: getCurso(0),
-        martes: getCurso(1),
-        miercoles: getCurso(0),
-        jueves: getCurso(2),
-        viernes: getCurso(3)
-      },
-      {
-        hora: '09:30 - 10:15',
-        lunes: getCurso(0),
-        martes: getCurso(1),
-        miercoles: getCurso(4),
-        jueves: getCurso(2),
-        viernes: getCurso(5)
-      },
-      {
-        hora: '10:15 - 10:45',
-        lunes: 'RECREO / LONCHERA',
-        martes: 'RECREO / LONCHERA',
-        miercoles: 'RECREO / LONCHERA',
-        jueves: 'RECREO / LONCHERA',
-        viernes: 'RECREO / LONCHERA',
-        esRecreo: true
-      },
-      {
-        hora: '10:45 - 12:00',
-        lunes: getCurso(1),
-        martes: getCurso(2),
-        miercoles: getCurso(3),
-        jueves: getCurso(0),
-        viernes: 'Tutoría y Convivencia'
-      },
-      {
-        hora: '12:00 - 13:00',
-        lunes: getCurso(3),
-        martes: getCurso(4),
-        miercoles: getCurso(3),
-        jueves: getCurso(1),
-        viernes: getCurso(2)
-      }
-    ];
-  });
-
   // Formularios Modales Admin
   modalAbierto = signal<boolean>(false);
   modoEdicion = signal<boolean>(false);
@@ -332,6 +274,7 @@ export class AlumnosComponent implements OnInit {
   modalVincularAbierto = signal<boolean>(false);
   alumnoParaVincular = signal<AlumnoResponse | null>(null);
 
+  alumnoHorario = signal<AlumnoResponse | null>(null);
   modalNotasAbierto = signal<boolean>(false);
   alumnoSeleccionadoNotas = signal<AlumnoResponse | null>(null);
   notasAlumno = signal<CalificacionResponse[]>([]);

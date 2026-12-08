@@ -1,0 +1,42 @@
+.semana-horario {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .75rem;
+}
+
+.dia-horario {
+  min-width: 0;
+  min-height: 8rem;
+  background-color: var(--bs-tertiary-bg);
+}
+
+.clase-horario {
+  border-inline-start: 3px solid var(--bs-primary);
+  overflow-wrap: anywhere;
+}
+
+.clase-borrador {
+  border: 1px dashed var(--bs-primary);
+  background-color: var(--bs-primary-bg-subtle);
+}
+
+.clase-borrador-invalida {
+  border-color: var(--bs-danger);
+  background-color: var(--bs-danger-bg-subtle);
+}
+
+@media (max-width: 991.98px) {
+  .semana-horario {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575.98px) {
+  .semana-horario {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dia-horario {
+    min-height: auto;
+  }
+}

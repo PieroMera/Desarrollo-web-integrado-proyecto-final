@@ -1,4 +1,17 @@
-﻿export interface AnioLectivoResponse {
+﻿export interface BloqueHorarioRequest {
+  asignacionId: number;
+  dia: number;
+  inicio: string;
+  fin: string;
+}
+
+export interface BloqueHorario extends BloqueHorarioRequest {
+  id: number;
+  curso: string;
+  docente: string;
+}
+
+export interface AnioLectivoResponse {
   id: number;
   anio: number;
   fechaInicio: string;
