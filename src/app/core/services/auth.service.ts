@@ -1,3 +1,4 @@
+import { API_URL } from '../config/api-url';
 ﻿import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -10,7 +11,7 @@ import { LoginRequest, AuthResponse, UsuarioInfo } from '../models/auth.models';
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
-  private apiUrl = 'http://localhost:8080/api/v1/auth';
+  private apiUrl = `${API_URL}/auth`;
 
   currentUser = signal<UsuarioInfo | null>(this.getUserFromStorage());
 

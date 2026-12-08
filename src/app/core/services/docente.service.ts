@@ -1,3 +1,4 @@
+import { API_URL } from '../config/api-url';
 ﻿import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, switchMap } from 'rxjs';
@@ -18,7 +19,7 @@ export interface NuevoDocentePayload {
 })
 export class DocenteService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:8080/api/v1/docentes';
+  private apiUrl = `${API_URL}/docentes`;
 
   getDocentes(): Observable<DocenteResponse[]> {
     return this.http.get<DocenteResponse[]>(this.apiUrl);
@@ -41,7 +42,7 @@ export class DocenteService {
       roles: ['DOCENTE']
     };
 
-    return this.http.post<{ id: number }>('http://localhost:8080/api/v1/usuarios', userPayload).pipe(
+    return this.http.post<{ id: number }>(`${API_URL}/usuarios`, userPayload).pipe(
       switchMap((usuarioCreado) => {
         const docentePayload: DocenteRequest = {
           usuarioId: usuarioCreado.id,

@@ -1,3 +1,4 @@
+import { API_URL } from '../config/api-url';
 ﻿import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, switchMap } from 'rxjs';
@@ -17,8 +18,8 @@ export interface NuevoApoderadoDTO {
 })
 export class ApoderadoService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:8080/api/v1/apoderados';
-  private usuariosUrl = 'http://localhost:8080/api/v1/usuarios';
+  private apiUrl = `${API_URL}/apoderados`;
+  private usuariosUrl = `${API_URL}/usuarios`;
 
   getApoderados(): Observable<ApoderadoResponse[]> {
     return this.http.get<ApoderadoResponse[]>(this.apiUrl);

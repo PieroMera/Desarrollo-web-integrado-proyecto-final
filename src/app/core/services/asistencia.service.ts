@@ -1,3 +1,4 @@
+import { API_URL } from '../config/api-url';
 ﻿import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -8,7 +9,7 @@ import { AsistenciaRequest, AsistenciaResponse } from '../models/asistencia.mode
 })
 export class AsistenciaService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:8080/api/v1/asistencias';
+  private apiUrl = `${API_URL}/asistencias`;
 
   getAsistencias(fecha: string, aulaId: number, bloqueHorarioId?: number): Observable<AsistenciaResponse[]> {
     let params = new HttpParams().set('fecha', fecha).set('aulaId', aulaId);

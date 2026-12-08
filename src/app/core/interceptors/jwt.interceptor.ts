@@ -1,3 +1,4 @@
+import { API_URL } from '../config/api-url';
 ﻿import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
@@ -8,7 +9,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   const token = authService.getToken();
 
   let authReq = req;
-  if (token && req.url.startsWith('http://localhost:8080/api/v1')) {
+  if (token && req.url.startsWith(API_URL + '/')) {
     authReq = req.clone({
       setHeaders: {
         Authorization: `Bearer ${token}`

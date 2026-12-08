@@ -1,3 +1,4 @@
+import { API_URL } from '../config/api-url';
 ﻿import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -8,7 +9,7 @@ import { CalificacionRequest, CalificacionResponse } from '../models/calificacio
 })
 export class CalificacionService {
   private http = inject(HttpClient);
-  private baseUrl = 'http://localhost:8080/api/v1';
+  private baseUrl = API_URL;
 
   registrarCalificacion(data: CalificacionRequest): Observable<CalificacionResponse> {
     return this.http.post<CalificacionResponse>(`${this.baseUrl}/calificaciones`, data);
