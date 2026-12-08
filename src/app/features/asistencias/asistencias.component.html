@@ -231,6 +231,28 @@
       </div>
     </div>
 
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-body">
+        @if (cargandoHorario()) {
+          <p class="mb-0" role="status">Cargando horario de la sección…</p>
+        } @else if (errorHorario()) {
+          <p class="text-danger mb-0" role="alert">{{ errorHorario() }}</p>
+        } @else if (!clasesDelDia().length) {
+          <p class="mb-0">Este curso no tiene una clase programada para la fecha elegida.</p>
+        } @else {
+          <label class="form-label fw-semibold" for="clase-asistencia">Clase del día</label>
+          <select id="clase-asistencia" class="form-select w-auto" [ngModel]="bloqueSeleccionado()"
+                  (ngModelChange)="seleccionarClase($event)" [disabled]="marcandoTodos() || !!guardandoAlumnoId()">
+            <option [ngValue]="null" disabled>Seleccionar una clase</option>
+            @for (clase of clasesDelDia(); track clase.id) {
+              <option [ngValue]="clase.id">{{ clase.inicio.slice(0, 5) }}–{{ clase.fin.slice(0, 5) }} · {{ clase.docente }}</option>
+            }
+          </select>
+        }
+      </div>
+    </div>
+
+    @if (bloqueSeleccionado()) {
     <!-- Tarjetas de Estadísticas en Vivo (KPIs del día) -->
     <div class="row g-3 mb-3">
       <div class="col-6 col-md-3">
@@ -483,6 +505,7 @@
         }
       </div>
     </div>
+    }
   }
 </div>
 
@@ -616,7 +639,14 @@
                 <tbody>
                   @for (h of historialAsistencias(); track h.id) {
                     <tr>
-                      <td class="fw-semibold text-dark">{{ h.fecha }}</td>
+                      <td class="fw-semibold text-dark">
+                        {{ h.fecha }}
+                        @if (h.cursoClase) {
+                          <small class="d-block text-muted">{{ h.cursoClase }} · {{ h.inicioClase?.slice(0, 5) }}–{{ h.finClase?.slice(0, 5) }}</small>
+                        } @else {
+                          <small class="d-block text-muted">Registro diario</small>
+                        }
+                      </td>
                       <td class="text-center">
                         <span class="badge" [ngClass]="getBadgeClass(h.estado)">
                           {{ h.estado }}

@@ -10,8 +10,9 @@ export class AsistenciaService {
   private http = inject(HttpClient);
   private apiUrl = 'http://localhost:8080/api/v1/asistencias';
 
-  getAsistencias(fecha: string, aulaId: number): Observable<AsistenciaResponse[]> {
-    const params = new HttpParams().set('fecha', fecha).set('aulaId', aulaId.toString());
+  getAsistencias(fecha: string, aulaId: number, bloqueHorarioId?: number): Observable<AsistenciaResponse[]> {
+    let params = new HttpParams().set('fecha', fecha).set('aulaId', aulaId);
+    if (bloqueHorarioId != null) params = params.set('bloqueHorarioId', bloqueHorarioId);
     return this.http.get<AsistenciaResponse[]>(this.apiUrl, { params });
   }
 

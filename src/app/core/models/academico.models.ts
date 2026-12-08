@@ -10,6 +10,8 @@ export interface BloqueHorarioRequest extends TramoHorario {
 
 export interface BloqueHorario extends BloqueHorarioRequest {
   id: number;
+  cursoId: number;
+  docenteId: number;
   curso: string;
   docente: string;
 }

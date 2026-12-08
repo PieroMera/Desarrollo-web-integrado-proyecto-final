@@ -9,7 +9,7 @@ import { AcademicoService } from '../../core/services/academico.service';
 import { MatriculaService } from '../../core/services/matricula.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AsistenciaRequest, AsistenciaResponse, EstadoAsistencia, ETIQUETA_JUSTIFICACION } from '../../core/models/asistencia.models';
-import { CursoResponse, AulaResponse, AsignacionResponse } from '../../core/models/academico.models';
+import { CursoResponse, AulaResponse, AsignacionResponse, BloqueHorario } from '../../core/models/academico.models';
 import { MatriculaResponse } from '../../core/models/matricula.models';
 
 interface AlumnoHistorial {
@@ -63,6 +63,20 @@ export class AsistenciasComponent implements OnInit {
   cursoSeleccionado = signal<CursoResponse | null>(null);
   aulaSeleccionada = signal<AulaResponse | null>(null);
   fecha = signal<string>(getFechaLocal());
+  horarioAula = signal<BloqueHorario[]>([]);
+  bloqueSeleccionado = signal<number | null>(null);
+  cargandoHorario = signal(false);
+  errorHorario = signal('');
+
+  clasesDelDia = computed(() => {
+    const fecha = this.fecha();
+    const dia = new Date(fecha + 'T00:00:00Z').getUTCDay();
+    const cursoId = this.cursoSeleccionado()?.id;
+    const docentes = this.isDocente() ? new Set(this.asignacionesDocente().map(a => a.docenteId)) : null;
+    return this.horarioAula().filter(bloque =>
+      bloque.cursoId === cursoId && bloque.dia === dia && (!docentes || docentes.has(bloque.docenteId))
+    );
+  });
 
   // Filtros
   filtroTexto = signal<string>('');
@@ -134,7 +148,7 @@ export class AsistenciasComponent implements OnInit {
     const aula = this.aulaSeleccionada();
     if (!aula) return [];
 
-    let list = this.matriculas().filter(m => m.aulaId === aula.id);
+    let list = this.matriculas().filter(m => m.aulaId === aula.id && m.estado === 'ACTIVA');
     const q = normalizar(this.filtroTexto());
     if (q) {
       list = list.filter(m =>
@@ -160,7 +174,7 @@ export class AsistenciasComponent implements OnInit {
       return { total: 0, asistio: 0, tardanza: 0, falta: 0, justificada: 0, sinMarcar: 0, porcentaje: 0 };
     }
 
-    const todosMatriculados = this.matriculas().filter(m => m.aulaId === aula.id);
+    const todosMatriculados = this.matriculas().filter(m => m.aulaId === aula.id && m.estado === 'ACTIVA');
     const total = todosMatriculados.length;
     const mapa = this.asistenciasMap();
 
@@ -259,22 +273,56 @@ export class AsistenciasComponent implements OnInit {
     this.filtroTexto.set('');
     this.mensajeExito.set(null);
     this.mensajeError.set(null);
+    this.errorHorario.set('');
+    this.horarioAula.set([]);
+    this.asistencias.set([]);
+    this.bloqueSeleccionado.set(null);
+    this.cargandoHorario.set(true);
+    this.academicoService.getHorarioAula(aula.id).subscribe({
+      next: horario => {
+        if (this.aulaSeleccionada()?.id !== aula.id) return;
+        this.horarioAula.set(horario);
+        this.cargandoHorario.set(false);
+        this.consultarAsistencias();
+      },
+      error: err => {
+        if (this.aulaSeleccionada()?.id !== aula.id) return;
+        this.cargandoHorario.set(false);
+        this.errorHorario.set(err.error?.message || 'No se pudo cargar el horario de la sección.');
+      }
+    });
+  }
+
+  seleccionarClase(id: number | null): void {
+    this.bloqueSeleccionado.set(id);
     this.consultarAsistencias();
   }
 
   consultarAsistencias(): void {
     const aula = this.aulaSeleccionada();
-    const f = this.fecha();
-    if (!aula || !f) return;
+    const fecha = this.fecha();
+    if (!aula || !fecha) return;
 
-    this.cargando.set(true);
-    this.asistenciaService.getAsistencias(f, aula.id).subscribe({
-      next: (data) => {
+    const clases = this.clasesDelDia();
+    const bloqueActual = this.bloqueSeleccionado();
+    const bloqueId = clases.some(clase => clase.id === bloqueActual)
+      ? bloqueActual
+      : clases.length === 1 ? clases[0].id : null;
+    this.bloqueSeleccionado.set(bloqueId);
+    this.asistencias.set([]);
+    this.cargando.set(!!bloqueId);
+    if (!bloqueId) return;
+
+    const seleccionVigente = () =>
+      this.fecha() === fecha && this.aulaSeleccionada()?.id === aula.id && this.bloqueSeleccionado() === bloqueId;
+    this.asistenciaService.getAsistencias(fecha, aula.id, bloqueId).subscribe({
+      next: data => {
+        if (!seleccionVigente()) return;
         this.asistencias.set(data);
         this.cargando.set(false);
       },
-      error: (err) => {
-        this.asistencias.set([]);
+      error: err => {
+        if (!seleccionVigente()) return;
         this.cargando.set(false);
         this.mensajeError.set(err.error?.message || 'Error al consultar asistencia.');
       }
@@ -286,11 +334,14 @@ export class AsistenciasComponent implements OnInit {
   }
 
   marcarAsistencia(m: MatriculaResponse, estado: EstadoAsistencia, observacion?: string): void {
+    const bloqueHorarioId = this.bloqueSeleccionado();
+    if (!bloqueHorarioId || this.cargando() || this.marcandoTodos() || this.guardandoAlumnoId()) return;
     this.guardandoAlumnoId.set(m.id);
     const asistActual = this.getAsistenciaAlumno(m.id);
 
     const payload: AsistenciaRequest = {
       matriculaId: m.id,
+      bloqueHorarioId,
       fecha: this.fecha(),
       estado,
       observacion: observacion !== undefined ? observacion : asistActual?.observacion
@@ -298,9 +349,10 @@ export class AsistenciasComponent implements OnInit {
 
     this.asistenciaService.registrarAsistencia(payload).subscribe({
       next: (res) => {
+        this.guardandoAlumnoId.set(null);
+        if (this.fecha() !== payload.fecha || this.bloqueSeleccionado() !== bloqueHorarioId) return;
         const filtrados = this.asistencias().filter(a => a.matriculaId !== m.id);
         this.asistencias.set([...filtrados, res]);
-        this.guardandoAlumnoId.set(null);
       },
       error: (err) => {
         this.guardandoAlumnoId.set(null);
@@ -311,35 +363,37 @@ export class AsistenciasComponent implements OnInit {
 
   marcarTodosAsistio(): void {
     const aula = this.aulaSeleccionada();
-    if (!aula) return;
-    const alumnos = this.matriculas().filter(m => m.aulaId === aula.id);
+    const bloqueHorarioId = this.bloqueSeleccionado();
+    if (!aula || !bloqueHorarioId || this.cargando() || this.marcandoTodos() || this.guardandoAlumnoId()) return;
+    const alumnos = this.matriculas().filter(m => m.aulaId === aula.id && m.estado === 'ACTIVA');
     if (alumnos.length === 0) return;
 
+    const fecha = this.fecha();
     this.marcandoTodos.set(true);
     let pendientes = alumnos.length;
+    let errores = 0;
+
+    const terminar = () => {
+      pendientes--;
+      if (pendientes) return;
+      this.marcandoTodos.set(false);
+      if (this.fecha() !== fecha || this.bloqueSeleccionado() !== bloqueHorarioId) return;
+
+      if (errores) this.mensajeError.set(`Quedaron ${errores} registros sin actualizar.`);
+      else this.mensajeExito.set('Se marcó ASISTIÓ en esta clase para toda la sección.');
+      this.consultarAsistencias();
+    };
 
     alumnos.forEach(m => {
-      const payload: AsistenciaRequest = {
+      this.asistenciaService.registrarAsistencia({
         matriculaId: m.id,
-        fecha: this.fecha(),
-        estado: 'ASISTIO'
-      };
-      this.asistenciaService.registrarAsistencia(payload).subscribe({
-        next: () => {
-          pendientes--;
-          if (pendientes === 0) {
-            this.marcandoTodos.set(false);
-            this.mensajeExito.set('Se marcó ASISTIÓ a todos los estudiantes de la sección.');
-            this.consultarAsistencias();
-          }
-        },
-        error: () => {
-          pendientes--;
-          if (pendientes === 0) {
-            this.marcandoTodos.set(false);
-            this.consultarAsistencias();
-          }
-        }
+        bloqueHorarioId,
+        fecha,
+        estado: 'ASISTIO',
+        observacion: this.getAsistenciaAlumno(m.id)?.observacion
+      }).subscribe({
+        next: terminar,
+        error: () => { errores++; terminar(); }
       });
     });
   }

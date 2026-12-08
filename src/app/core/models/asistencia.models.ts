@@ -3,6 +3,7 @@
 export interface AsistenciaRequest {
   matriculaId: number;
   fecha: string; // YYYY-MM-DD
+  bloqueHorarioId?: number;
   estado: EstadoAsistencia;
   observacion?: string;
 }
@@ -20,6 +21,10 @@ export interface AsistenciaResponse {
   matriculaId: number;
   codigoAlumno: string;
   alumno: string;
+  bloqueHorarioId?: number | null;
+  cursoClase?: string | null;
+  inicioClase?: string | null;
+  finClase?: string | null;
   motivoJustificacion?: string | null;
   estadoJustificacion?: EstadoJustificacion | null;
   fecha: string;

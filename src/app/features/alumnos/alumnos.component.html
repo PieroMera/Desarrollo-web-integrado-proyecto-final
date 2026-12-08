@@ -243,7 +243,7 @@
                 <div class="card border-0 shadow-sm border-start border-4 border-success p-3">
                   <span class="text-muted small fw-semibold d-block">Asistencias</span>
                   <h3 class="fw-bold text-success mb-0">{{ resumenAsistenciaHijo().asistio }}</h3>
-                  <small class="text-muted">Días presentes</small>
+                  <small class="text-muted">Presentes</small>
                 </div>
               </div>
               <div class="col-6 col-md-3">
@@ -295,7 +295,14 @@
                   <tbody>
                     @for (asist of asistenciasHijo(); track asist.id) {
                       <tr>
-                        <td class="ps-3 fw-semibold text-dark">{{ asist.fecha }}</td>
+                        <td class="ps-3 fw-semibold text-dark">
+                          {{ asist.fecha }}
+                          @if (asist.cursoClase) {
+                            <small class="d-block text-muted">{{ asist.cursoClase }} · {{ asist.inicioClase?.slice(0, 5) }}–{{ asist.finClase?.slice(0, 5) }}</small>
+                          } @else {
+                            <small class="d-block text-muted">Registro diario</small>
+                          }
+                        </td>
                         <td class="text-center">
                           <span class="badge" [ngClass]="getBadgeClass(asist.estado)">
                             {{ asist.estado }}
