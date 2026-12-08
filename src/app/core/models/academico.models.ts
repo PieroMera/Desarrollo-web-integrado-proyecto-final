@@ -1,8 +1,11 @@
-﻿export interface BloqueHorarioRequest {
-  asignacionId: number;
-  dia: number;
+﻿export interface TramoHorario {
   inicio: string;
   fin: string;
+}
+
+export interface BloqueHorarioRequest extends TramoHorario {
+  asignacionId: number;
+  dia: number;
 }
 
 export interface BloqueHorario extends BloqueHorarioRequest {

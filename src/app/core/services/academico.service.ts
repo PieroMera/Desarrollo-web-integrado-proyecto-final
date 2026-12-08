@@ -5,6 +5,7 @@ import {
   AnioLectivoResponse,
   BloqueHorario,
   BloqueHorarioRequest,
+  TramoHorario,
   GradoResponse,
   AulaRequest,
   AulaResponse,
@@ -27,6 +28,12 @@ export class AcademicoService {
 
   getHorarioAlumno(alumnoId: number): Observable<BloqueHorario[]> {
     return this.http.get<BloqueHorario[]>(`${this.baseUrl}/alumnos/${alumnoId}/horario`);
+  }
+
+  consultarOcupados(aulaId: number, asignacionId: number, dia: number, excluirId?: number): Observable<TramoHorario[]> {
+    let params = new HttpParams().set('asignacionId', asignacionId).set('dia', dia);
+    if (excluirId != null) params = params.set('excluirId', excluirId);
+    return this.http.get<TramoHorario[]>(`${this.baseUrl}/aulas/${aulaId}/horario/ocupados`, { params });
   }
 
   guardarBloqueHorario(aulaId: number, datos: BloqueHorarioRequest, id?: number): Observable<BloqueHorario> {

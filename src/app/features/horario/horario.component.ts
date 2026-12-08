@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AcademicoService } from '../../core/services/academico.service';
-import { AsignacionResponse, BloqueHorario, BloqueHorarioRequest } from '../../core/models/academico.models';
+import { AsignacionResponse, BloqueHorario, BloqueHorarioRequest, TramoHorario } from '../../core/models/academico.models';
 
 @Component({
   selector: 'app-horario',
@@ -28,6 +28,11 @@ export class HorarioComponent {
   editando = signal<BloqueHorario | null>(null);
   mostrarFormulario = signal(false);
   porEliminar = signal<number | null>(null);
+  cursoArrastrado = signal<number | null>(null);
+  diaSobrevolado = signal<number | null>(null);
+  ocupados = signal<TramoHorario[] | null>(null);
+  errorDisponibilidad = signal('');
+  consultandoDisponibilidad = signal(false);
   dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 
   form = this.fb.group({
@@ -38,6 +43,27 @@ export class HorarioComponent {
   });
 
   private valores = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
+  private asignacionElegida = computed(() => this.valores().asignacionId);
+  private diaElegido = computed(() => this.valores().dia);
+
+  horasDisponibles = computed(() => {
+    const ocupados = this.ocupados();
+    const borrador = this.borrador();
+    if (!ocupados || !borrador) return [];
+
+    const duracionActual = borrador.inicio && borrador.fin
+      ? this.enMinutos(borrador.fin) - this.enMinutos(borrador.inicio)
+      : 0;
+    const duracion = duracionActual > 0 ? duracionActual : 45;
+    const opciones: TramoHorario[] = [];
+    for (let minuto = 8 * 60; minuto + duracion <= 13 * 60; minuto += 30) {
+      const inicio = this.hora(minuto);
+      const fin = this.hora(minuto + duracion);
+      if (!this.seCruza(inicio, fin, ocupados)) opciones.push({ inicio, fin });
+    }
+    return opciones;
+  });
 
   borrador = computed(() => {
     if (!this.mostrarFormulario()) return null;
@@ -83,7 +109,10 @@ export class HorarioComponent {
       bloque.id !== this.editando()?.id && bloque.dia === borrador.dia
       && bloque.inicio.slice(0, 5) < borrador.fin && bloque.fin.slice(0, 5) > borrador.inicio
     );
-    return cruce ? 'Ya hay una clase de esta sección en ese horario.' : '';
+    if (cruce) return 'Ya hay una clase de esta sección en ese horario.';
+    return this.seCruza(borrador.inicio, borrador.fin, this.ocupados() ?? [])
+      ? 'El docente asignado ya tiene una clase en ese horario.'
+      : '';
   });
 
   constructor() {
@@ -110,15 +139,70 @@ export class HorarioComponent {
       });
       limpiar(() => solicitud.unsubscribe());
     });
+
+    effect(limpiar => {
+      const aulaId = this.aulaId();
+      const asignacionId = this.asignacionElegida();
+      const dia = this.diaElegido();
+      const excluirId = this.editando()?.id;
+      this.ocupados.set(null);
+      this.errorDisponibilidad.set('');
+      this.consultandoDisponibilidad.set(false);
+      if (!this.editable() || !this.mostrarFormulario() || !aulaId || !asignacionId || !dia) return;
+
+      this.consultandoDisponibilidad.set(true);
+      const consulta = this.api.consultarOcupados(aulaId, asignacionId, dia, excluirId).subscribe({
+        next: tramos => {
+          this.ocupados.set(tramos);
+          this.consultandoDisponibilidad.set(false);
+        },
+        error: () => {
+          this.errorDisponibilidad.set('No se pudo consultar la disponibilidad. Puedes ingresar la hora manualmente.');
+          this.consultandoDisponibilidad.set(false);
+        }
+      });
+      limpiar(() => consulta.unsubscribe());
+    });
   }
 
-  abrirFormulario(bloque?: BloqueHorario): void {
+  iniciarArrastre(evento: DragEvent, asignacionId: number): void {
+    if (this.guardando() || !evento.dataTransfer) return;
+    evento.dataTransfer.effectAllowed = 'copy';
+    evento.dataTransfer.setData('text/plain', String(asignacionId));
+    this.cursoArrastrado.set(asignacionId);
+  }
+
+  marcarDestino(evento: DragEvent, dia: number): void {
+    if (this.cursoArrastrado() === null || this.guardando()) return;
+    evento.preventDefault();
+    if (evento.dataTransfer) evento.dataTransfer.dropEffect = 'copy';
+    this.diaSobrevolado.set(dia);
+  }
+
+  colocarCurso(evento: DragEvent, dia: number): void {
+    const asignacionId = this.cursoArrastrado();
+    if (asignacionId === null || this.guardando()) return;
+    evento.preventDefault();
+    this.terminarArrastre();
+    this.abrirFormulario(undefined, asignacionId, dia);
+  }
+
+  terminarArrastre(): void {
+    this.cursoArrastrado.set(null);
+    this.diaSobrevolado.set(null);
+  }
+
+  usarHora(tramo: TramoHorario): void {
+    this.form.patchValue(tramo);
+  }
+
+  abrirFormulario(bloque?: BloqueHorario, asignacionId?: number, dia?: number): void {
     this.editando.set(bloque ?? null);
     this.porEliminar.set(null);
     this.errorEdicion.set('');
     this.form.reset({
-      asignacionId: bloque?.asignacionId ?? null,
-      dia: bloque?.dia ?? 1,
+      asignacionId: bloque?.asignacionId ?? asignacionId ?? null,
+      dia: bloque?.dia ?? dia ?? 1,
       inicio: bloque?.inicio.slice(0, 5) ?? '',
       fin: bloque?.fin.slice(0, 5) ?? ''
     });
@@ -158,6 +242,19 @@ export class HorarioComponent {
       },
       error: err => this.mostrarError(aula, err.error?.message)
     });
+  }
+
+  private seCruza(inicio: string, fin: string, tramos: TramoHorario[]): boolean {
+    return tramos.some(tramo => tramo.inicio.slice(0, 5) < fin && tramo.fin.slice(0, 5) > inicio);
+  }
+
+  private enMinutos(hora: string): number {
+    const [horas, minutos] = hora.split(':').map(Number);
+    return horas * 60 + minutos;
+  }
+
+  private hora(minutos: number): string {
+    return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
   }
 
   private mostrarError(aula: number, mensaje?: string): void {

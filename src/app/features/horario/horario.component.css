@@ -1,3 +1,13 @@
+.curso-arrastrable {
+  cursor: grab;
+}
+
+.dia-horario.destino-activo {
+  outline: 2px dashed var(--bs-primary);
+  outline-offset: -2px;
+  background-color: var(--bs-primary-bg-subtle);
+}
+
 .semana-horario {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

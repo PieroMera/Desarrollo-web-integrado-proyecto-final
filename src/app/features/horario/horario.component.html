@@ -11,6 +11,18 @@
       </button>
       @if (!asignaciones().length) {
         <p class="small text-muted mb-0 mt-2">Asigna primero un curso y un docente a esta sección.</p>
+      } @else {
+        <p class="small text-muted mt-3 mb-2">Arrastra un curso a un día o pulsa el curso para elegirlo.</p>
+        <div class="d-flex flex-wrap gap-2">
+          @for (asignacion of asignaciones(); track asignacion.id) {
+            <button type="button" class="btn btn-outline-primary btn-sm curso-arrastrable"
+                    [attr.draggable]="!guardando()" [disabled]="guardando()"
+                    (dragstart)="iniciarArrastre($event, asignacion.id)" (dragend)="terminarArrastre()"
+                    (click)="abrirFormulario(undefined, asignacion.id)">
+              <i class="bi bi-grip-vertical" aria-hidden="true"></i> {{ asignacion.curso }}
+            </button>
+          }
+        </div>
       }
     </div>
 
@@ -45,6 +57,27 @@
               <input type="time" class="form-control" formControlName="fin">
             </label>
           </div>
+          @if (borrador()?.docente; as docente) {
+            <div class="mt-3">
+              <p class="small mb-1"><strong>Docente asignado</strong> · {{ docente }}</p>
+              @if (consultandoDisponibilidad()) {
+                <p class="small text-muted mb-0" role="status">Consultando disponibilidad…</p>
+              } @else if (errorDisponibilidad()) {
+                <p class="small text-muted mb-0" role="status">{{ errorDisponibilidad() }}</p>
+              } @else if (ocupados()) {
+                <p class="small text-muted mb-2">Horas sugeridas sin cruces entre las 08:00 y las 13:00</p>
+                <div class="d-flex flex-wrap gap-2">
+                  @for (tramo of horasDisponibles(); track tramo.inicio) {
+                    <button class="btn btn-outline-primary btn-sm" type="button" (click)="usarHora(tramo)">
+                      {{ tramo.inicio }} – {{ tramo.fin }}
+                    </button>
+                  } @empty {
+                    <span class="small text-muted">No hay sugerencias para ese día y duración.</span>
+                  }
+                </div>
+              }
+            </div>
+          }
           @if (conflictoBorrador()) {
             <p class="text-danger small mt-3 mb-0" role="status">{{ conflictoBorrador() }}</p>
           }
@@ -64,8 +97,10 @@
   }
 
   <div class="semana-horario" aria-label="Horario de lunes a viernes">
-    @for (dia of semana(); track dia.nombre) {
-      <section class="dia-horario border rounded p-2">
+    @for (dia of semana(); track dia.nombre; let indice = $index) {
+      <section class="dia-horario border rounded p-2"
+               [class.destino-activo]="diaSobrevolado() === indice + 1"
+               (dragover)="marcarDestino($event, indice + 1)" (drop)="colocarCurso($event, indice + 1)">
         <h6 class="fw-bold border-bottom pb-2 mb-2">{{ dia.nombre }}</h6>
         @for (clase of dia.tarjetas; track clase.id) {
           <article class="clase-horario rounded shadow-sm p-2 mb-2"
@@ -78,7 +113,12 @@
             <div class="small fw-semibold text-primary-emphasis">
               {{ clase.inicio || 'Inicio' }} – {{ clase.fin || 'Fin' }}
             </div>
-            <div class="fw-semibold">{{ clase.curso }}</div>
+            @if (editable() && clase.id !== null) {
+              <button type="button" class="btn btn-link p-0 text-start fw-semibold"
+                      [disabled]="guardando()" (click)="abrirFormulario(clase)">{{ clase.curso }}</button>
+            } @else {
+              <div class="fw-semibold">{{ clase.curso }}</div>
+            }
             @if (clase.docente) {
               <div class="small text-muted">{{ clase.docente }}</div>
             }
