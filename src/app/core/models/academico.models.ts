@@ -3,6 +3,10 @@
   fin: string;
 }
 
+export interface PausaHorario extends TramoHorario {
+  nombre: string;
+}
+
 export interface BloqueHorarioRequest extends TramoHorario {
   asignacionId: number;
   dia: number;
@@ -14,6 +18,7 @@ export interface BloqueHorario extends BloqueHorarioRequest {
   docenteId: number;
   curso: string;
   docente: string;
+  aula?: string;
 }
 
 export interface AnioLectivoResponse {

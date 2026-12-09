@@ -62,3 +62,21 @@ body {
 .cursor-pointer {
   cursor: pointer;
 }
+
+@media print {
+  body.imprimiendo-horario * {
+    visibility: hidden !important;
+  }
+
+  body.imprimiendo-horario app-horario,
+  body.imprimiendo-horario app-horario * {
+    visibility: visible !important;
+  }
+
+  body.imprimiendo-horario app-horario {
+    position: fixed;
+    inset: 0;
+    padding: 1rem;
+    background: #fff;
+  }
+}

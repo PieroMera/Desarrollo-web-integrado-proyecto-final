@@ -1,8 +1,9 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { catchError, forkJoin, of } from 'rxjs';
 import { AcademicoService } from '../../core/services/academico.service';
-import { AsignacionResponse, BloqueHorario, BloqueHorarioRequest, TramoHorario } from '../../core/models/academico.models';
+import { AsignacionResponse, BloqueHorario, BloqueHorarioRequest, PausaHorario, TramoHorario } from '../../core/models/academico.models';
 
 @Component({
   selector: 'app-horario',
@@ -17,10 +18,13 @@ export class HorarioComponent {
 
   aulaId = input<number>();
   alumnoId = input<number>();
+  docenteHorario = input(false);
   editable = input(false);
   asignaciones = input<AsignacionResponse[]>([]);
 
   bloques = signal<BloqueHorario[]>([]);
+  pausas = signal<PausaHorario[]>([]);
+  errorPausas = signal(false);
   cargando = signal(true);
   guardando = signal(false);
   errorCarga = signal('');
@@ -56,11 +60,15 @@ export class HorarioComponent {
       ? this.enMinutos(borrador.fin) - this.enMinutos(borrador.inicio)
       : 0;
     const duracion = duracionActual > 0 ? duracionActual : 45;
+    const tramos = [...ocupados, ...this.pausas()];
+    const candidatos = new Set(Array.from({ length: 10 }, (_, i) => 8 * 60 + i * 30));
+    for (const tramo of tramos) candidatos.add(this.enMinutos(tramo.fin));
     const opciones: TramoHorario[] = [];
-    for (let minuto = 8 * 60; minuto + duracion <= 13 * 60; minuto += 30) {
+    for (const minuto of [...candidatos].sort((a, b) => a - b)) {
+      if (minuto < 8 * 60 || minuto + duracion > 13 * 60) continue;
       const inicio = this.hora(minuto);
       const fin = this.hora(minuto + duracion);
-      if (!this.seCruza(inicio, fin, ocupados)) opciones.push({ inicio, fin });
+      if (!this.seCruza(inicio, fin, tramos)) opciones.push({ inicio, fin });
     }
     return opciones;
   });
@@ -74,7 +82,8 @@ export class HorarioComponent {
       inicio: inicio ?? '',
       fin: fin ?? '',
       curso: asignacion?.curso ?? 'Selecciona un curso',
-      docente: asignacion?.docente ?? ''
+      docente: asignacion?.docente ?? '',
+      aula: ''
     };
   });
 
@@ -87,14 +96,19 @@ export class HorarioComponent {
         .filter(bloque => bloque.dia === dia && bloque.id !== idEnEdicion)
         .map(bloque => ({
           ...bloque,
+          tipo: 'clase' as const,
+          clave: 'clase-' + bloque.id,
           inicio: bloque.inicio.slice(0, 5),
           fin: bloque.fin.slice(0, 5),
           borrador: false
         }));
 
+      const pausas = this.pausas().map(pausa => ({
+        ...pausa, tipo: 'pausa' as const, clave: 'pausa-' + pausa.nombre
+      }));
       const tarjetas = borrador?.dia === dia
-        ? [...clases, { ...borrador, id: null, borrador: true }]
-        : clases;
+        ? [...clases, ...pausas, { ...borrador, tipo: 'clase' as const, clave: 'borrador', id: null, borrador: true }]
+        : [...clases, ...pausas];
 
       return { nombre, tarjetas: tarjetas.sort((a, b) => a.inicio.localeCompare(b.inicio)) };
     });
@@ -104,6 +118,8 @@ export class HorarioComponent {
     const borrador = this.borrador();
     if (!borrador?.inicio || !borrador.fin) return '';
     if (borrador.inicio >= borrador.fin) return 'La hora de fin debe ser posterior a la de inicio.';
+    const pausa = this.pausas().find(p => this.seCruza(borrador.inicio, borrador.fin, [p]));
+    if (pausa) return 'La clase coincide con ' + pausa.nombre.toLowerCase() + '.';
 
     const cruce = this.bloques().some(bloque =>
       bloque.id !== this.editando()?.id && bloque.dia === borrador.dia
@@ -120,16 +136,23 @@ export class HorarioComponent {
       const aula = this.aulaId();
       const alumno = this.alumnoId();
       this.bloques.set([]);
+      this.pausas.set([]);
+      this.errorPausas.set(false);
       this.errorCarga.set('');
       this.errorEdicion.set('');
       this.mostrarFormulario.set(false);
       this.porEliminar.set(null);
       this.guardando.set(false);
       this.cargando.set(true);
-      const origen = alumno ? this.api.getHorarioAlumno(alumno) : this.api.getHorarioAula(aula!);
-      const solicitud = origen.subscribe({
-        next: bloques => {
+      const origen = this.docenteHorario()
+        ? this.api.getHorarioDocente()
+        : alumno ? this.api.getHorarioAlumno(alumno) : this.api.getHorarioAula(aula!);
+      const pausas = this.api.getPausasHorario().pipe(catchError(() => of(null)));
+      const solicitud = forkJoin({ bloques: origen, pausas }).subscribe({
+        next: ({ bloques, pausas }) => {
           this.bloques.set(bloques);
+          this.errorPausas.set(!pausas);
+          this.pausas.set((pausas ?? []).map(p => ({ ...p, inicio: p.inicio.slice(0, 5), fin: p.fin.slice(0, 5) })));
           this.cargando.set(false);
         },
         error: err => {
@@ -187,9 +210,26 @@ export class HorarioComponent {
     this.abrirFormulario(undefined, asignacionId, dia);
   }
 
+  protegerPausa(evento: DragEvent, nombre: string): void {
+    if (this.cursoArrastrado() === null) return;
+    evento.stopPropagation();
+    evento.preventDefault();
+    if (evento.dataTransfer) evento.dataTransfer.dropEffect = 'none';
+    if (evento.type === 'drop') {
+      this.terminarArrastre();
+      this.errorEdicion.set('El espacio de ' + nombre.toLowerCase() + ' está reservado.');
+    }
+  }
+
   terminarArrastre(): void {
     this.cursoArrastrado.set(null);
     this.diaSobrevolado.set(null);
+  }
+
+  imprimir(): void {
+    document.body.classList.add('imprimiendo-horario');
+    window.addEventListener('afterprint', () => document.body.classList.remove('imprimiendo-horario'), { once: true });
+    window.print();
   }
 
   usarHora(tramo: TramoHorario): void {

@@ -2,6 +2,32 @@
   cursor: grab;
 }
 
+.barra-horario h5 {
+  color: var(--primary-color, #990000);
+}
+
+@media print {
+  .no-imprimir {
+    display: none !important;
+  }
+
+  .semana-horario {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .35rem;
+  }
+
+  .dia-horario {
+    min-height: 0;
+    border-color: #999 !important;
+    background: #fff !important;
+  }
+
+  .clase-horario, .pausa-horario {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}
+
 .dia-horario.destino-activo {
   outline: 2px dashed var(--bs-primary);
   outline-offset: -2px;
@@ -28,6 +54,12 @@
 .clase-borrador {
   border: 1px dashed var(--bs-primary);
   background-color: var(--bs-primary-bg-subtle);
+}
+
+.pausa-horario {
+  border-inline-start: 3px solid var(--bs-warning);
+  background-color: var(--bs-warning-bg-subtle);
+  color: var(--bs-warning-text-emphasis);
 }
 
 .clase-borrador-invalida {

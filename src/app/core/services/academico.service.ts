@@ -7,6 +7,7 @@ import {
   BloqueHorario,
   BloqueHorarioRequest,
   TramoHorario,
+  PausaHorario,
   GradoResponse,
   AulaRequest,
   AulaResponse,
@@ -29,6 +30,14 @@ export class AcademicoService {
 
   getHorarioAlumno(alumnoId: number): Observable<BloqueHorario[]> {
     return this.http.get<BloqueHorario[]>(`${this.baseUrl}/alumnos/${alumnoId}/horario`);
+  }
+
+  getHorarioDocente(): Observable<BloqueHorario[]> {
+    return this.http.get<BloqueHorario[]>(`${this.baseUrl}/docentes/mi-horario`);
+  }
+
+  getPausasHorario(): Observable<PausaHorario[]> {
+    return this.http.get<PausaHorario[]>(`${this.baseUrl}/horarios/pausas`);
   }
 
   consultarOcupados(aulaId: number, asignacionId: number, dia: number, excluirId?: number): Observable<TramoHorario[]> {

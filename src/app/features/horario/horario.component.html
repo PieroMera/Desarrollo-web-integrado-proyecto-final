@@ -3,6 +3,15 @@
 } @else if (errorCarga()) {
   <div class="alert alert-danger mb-0" role="alert">{{ errorCarga() }}</div>
 } @else {
+  <div class="barra-horario d-flex justify-content-between align-items-center gap-2 mb-3 no-imprimir">
+    <div>
+      <h5 class="mb-1">Horario semanal</h5>
+      <p class="small text-muted mb-0">Consulta las clases de lunes a viernes.</p>
+    </div>
+    <button class="btn btn-outline-primary btn-sm" type="button" (click)="imprimir()">
+      <i class="bi bi-printer me-1" aria-hidden="true"></i> Imprimir horario
+    </button>
+  </div>
   @if (editable()) {
     <div class="mb-3">
       <button class="btn btn-primary btn-sm" type="button" (click)="abrirFormulario()"
@@ -96,13 +105,24 @@
     }
   }
 
+  @if (errorPausas()) {
+    <p class="small text-muted" role="status">No se pudieron cargar las pausas escolares.</p>
+  }
   <div class="semana-horario" aria-label="Horario de lunes a viernes">
     @for (dia of semana(); track dia.nombre; let indice = $index) {
       <section class="dia-horario border rounded p-2"
                [class.destino-activo]="diaSobrevolado() === indice + 1"
                (dragover)="marcarDestino($event, indice + 1)" (drop)="colocarCurso($event, indice + 1)">
         <h6 class="fw-bold border-bottom pb-2 mb-2">{{ dia.nombre }}</h6>
-        @for (clase of dia.tarjetas; track clase.id) {
+        @for (tarjeta of dia.tarjetas; track tarjeta.clave) {
+          @if (tarjeta.tipo === 'pausa') {
+            <article class="pausa-horario rounded p-2 mb-2"
+                     (dragover)="protegerPausa($event, tarjeta.nombre)" (drop)="protegerPausa($event, tarjeta.nombre)">
+              <div class="small">{{ tarjeta.inicio }} – {{ tarjeta.fin }}</div>
+              <div class="fw-semibold">{{ tarjeta.nombre }}</div>
+            </article>
+          } @else {
+          @let clase = tarjeta;
           <article class="clase-horario rounded shadow-sm p-2 mb-2"
                    [class.bg-white]="!clase.borrador"
                    [class.clase-borrador]="clase.borrador"
@@ -122,6 +142,9 @@
             @if (clase.docente) {
               <div class="small text-muted">{{ clase.docente }}</div>
             }
+            @if (clase.aula) {
+              <div class="small text-muted"><i class="bi bi-door-open me-1" aria-hidden="true"></i>{{ clase.aula }}</div>
+            }
             @if (editable() && clase.id !== null) {
               <div class="d-flex flex-wrap gap-1 mt-2">
                 @if (porEliminar() === clase.id) {
@@ -138,6 +161,7 @@
               </div>
             }
           </article>
+          }
         } @empty {
           <p class="small text-muted mb-0">Sin clases</p>
         }
