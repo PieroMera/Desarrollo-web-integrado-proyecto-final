@@ -128,6 +128,7 @@
           <!-- PESTAÑA 1: BOLETA DE NOTAS                    -->
           <!-- ============================================== -->
           @if (tabApoderado() === 'notas') {
+            <app-boletas-bimestrales [alumnoId]="hijo.id" />
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3 bg-light p-3 rounded border">
               <div>
                 <h5 class="fw-bold mb-1 text-dark">
@@ -720,6 +721,11 @@
           <button type="button" class="btn-close btn-close-white" (click)="cerrarModalNotas()"></button>
         </div>
         <div class="modal-body p-4">
+          @if (authService.hasRole('ADMIN') && alumnoSeleccionadoNotas(); as alumno) {
+            @if (alumno) {
+              <app-boletas-bimestrales [alumnoId]="alumno.id" [administrar]="true" [matriculas]="matriculasAlumnoNotas()" />
+            }
+          }
           @if (cargandoNotas()) {
             <div class="text-center py-4">
               <div class="spinner-border text-primary" role="status"></div>

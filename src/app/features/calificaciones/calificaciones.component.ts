@@ -11,6 +11,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { CalificacionRequest, CalificacionResponse } from '../../core/models/calificacion.models';
 import { MatriculaResponse } from '../../core/models/matricula.models';
 import { CursoResponse, AulaResponse, AsignacionResponse } from '../../core/models/academico.models';
+import { EvaluacionesCursoComponent } from './evaluaciones-curso.component';
 
 function normalizar(texto: string): string {
   return (texto || '')
@@ -23,7 +24,7 @@ function normalizar(texto: string): string {
 @Component({
   selector: 'app-calificaciones',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, EvaluacionesCursoComponent],
   templateUrl: './calificaciones.component.html',
   styleUrls: ['./calificaciones.component.css']
 })

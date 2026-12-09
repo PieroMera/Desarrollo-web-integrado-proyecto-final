@@ -26,12 +26,12 @@
       <i class="bi bi-chevron-right mx-2 text-muted small"></i>
       <div class="step-item" [class.completed]="matriculaSeleccionada()" [class.active]="aulaSeleccionada() && !matriculaSeleccionada()" (click)="aulaSeleccionada() ? irAPaso(3) : null">
         <span class="step-badge">3</span>
-        <span>Alumnos</span>
+        <span>{{ isDocente() ? 'Evaluaciones' : 'Alumnos' }}</span>
       </div>
       <i class="bi bi-chevron-right mx-2 text-muted small"></i>
       <div class="step-item" [class.active]="matriculaSeleccionada()">
         <span class="step-badge">4</span>
-        <span>Calificar</span>
+        <span>{{ isDocente() ? 'Resumen' : 'Calificar' }}</span>
       </div>
     </div>
     } @else {
@@ -184,7 +184,17 @@
   <!-- ========================================== -->
   <!-- PASO 3: SELECCIONAR ALUMNO DEL AULA -->
   <!-- ========================================== -->
-  @if (cursoSeleccionado() && aulaSeleccionada() && !matriculaSeleccionada()) {
+  @if (isDocente() && cursoSeleccionado() && aulaSeleccionada()) {
+    <div [hidden]="!!matriculaSeleccionada()">
+      <button type="button" class="btn btn-outline-secondary btn-sm mb-3" (click)="irAPaso(2)">
+        <i class="bi bi-arrow-left me-1"></i> Cambiar aula
+      </button>
+      <app-evaluaciones-curso [aulaId]="aulaSeleccionada()!.id" [cursoId]="cursoSeleccionado()!.id"
+                             [contexto]="cursoSeleccionado()!.nombre + ' · ' + aulaSeleccionada()!.grado + ' ' + aulaSeleccionada()!.seccion"
+                             [matriculas]="alumnosDelAula()" (verResumen)="seleccionarAlumno($event)" />
+    </div>
+  }
+  @if (!isDocente() && cursoSeleccionado() && aulaSeleccionada() && !matriculaSeleccionada()) {
     <div class="card border-0 shadow-sm mb-4">
       <div class="card-header bg-white py-3 border-0">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
@@ -249,8 +259,8 @@
                       </span>
                     </td>
                     <td class="text-end pe-4">
-                      <button class="btn btn-primary btn-sm px-3 shadow-sm" (click)="seleccionarAlumno(m)">
-                        <i class="bi bi-pencil-square me-1"></i> Calificar Notas
+                      <button class="btn btn-primary btn-sm px-3 shadow-sm" (click)="$event.stopPropagation(); seleccionarAlumno(m)">
+                        Calificar notas
                       </button>
                     </td>
                   </tr>
@@ -283,10 +293,10 @@
             </div>
           </div>
         </div>
-        @if (!alumnoDesdeFicha()) {
+        @if (isDocente() || !alumnoDesdeFicha()) {
           <div>
             <button class="btn btn-light btn-sm fw-semibold shadow-sm" (click)="irAPaso(3)">
-              <i class="bi bi-arrow-left me-1"></i> Cambiar Estudiante
+              <i class="bi bi-arrow-left me-1"></i> {{ isDocente() ? 'Ir a evaluaciones del curso' : 'Cambiar estudiante' }}
             </button>
           </div>
         }
@@ -295,14 +305,14 @@
 
     <div class="row g-4">
       <!-- Columna Izquierda: Historial de los 4 Bimestres -->
-      <div class="col-12 col-lg-7">
+      <div class="col-12" [class.col-lg-7]="!isDocente()">
         <div class="card border-0 shadow-sm h-100">
           <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
             <div>
               <h5 class="fw-bold mb-0 text-dark">
                 <i class="bi bi-clock-history text-primary me-2"></i> Notas en {{ cursoSeleccionado()?.nombre }}
               </h5>
-              <small class="text-muted">Registro oficial por periodo bimestral</small>
+              <small class="text-muted">Nota final registrada para cada bimestre</small>
             </div>
             @if (promedioCurso() !== null) {
               <div class="text-end">
@@ -328,8 +338,8 @@
                     <div class="card h-100 border text-center p-3"
                          [class.border-primary]="calForm.value.periodo === p"
                          [class.bg-light]="calForm.value.periodo === p"
-                         style="cursor: pointer;"
-                         (click)="cambiarPeriodo(p)">
+                         [class.pe-none]="isDocente()"
+                         (click)="!isDocente() && cambiarPeriodo(p)">
                       <div class="small fw-bold text-muted mb-1">{{ p }}° Bimestre</div>
                       @if (notaP) {
                         <div class="display-6 fw-bold my-1" [class.text-success]="notaP.nota >= 11" [class.text-danger]="notaP.nota < 11">
@@ -338,19 +348,19 @@
                         <span class="badge bg-light text-dark border small text-truncate d-block" title="{{ notaP.observacion }}">
                           {{ notaP.observacion || 'Calificado' }}
                         </span>
-                        <div class="mt-2">
+                        @if (!isDocente()) { <div class="mt-2">
                           <span class="badge bg-primary-subtle text-primary border" style="font-size: 0.65rem;">
                             <i class="bi bi-pencil me-1"></i> Modificar
                           </span>
-                        </div>
+                        </div> }
                       } @else {
                         <div class="display-6 fw-bold my-1 text-muted opacity-25">--</div>
                         <span class="badge bg-secondary-subtle text-secondary small">Pendiente</span>
-                        <div class="mt-2">
+                        @if (!isDocente()) { <div class="mt-2">
                           <span class="badge bg-success-subtle text-success border" style="font-size: 0.65rem;">
                             <i class="bi bi-plus me-1"></i> Calificar
                           </span>
-                        </div>
+                        </div> }
                       }
                     </div>
                   </div>
@@ -381,6 +391,7 @@
         </div>
       </div>
 
+      @if (!isDocente()) {
       <!-- Columna Derecha: Formulario de Nueva Nota / Edición -->
       <div class="col-12 col-lg-5">
         <div class="card border-0 shadow-sm border-top border-4 border-primary h-100">
@@ -490,6 +501,7 @@
           </div>
         </div>
       </div>
+      }
     </div>
   }
 </div>

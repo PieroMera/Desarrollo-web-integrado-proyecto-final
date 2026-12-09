@@ -1,6 +1,7 @@
 ﻿import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HorarioComponent } from '../horario/horario.component';
+import { BoletasBimestralesComponent } from './boletas-bimestrales.component';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
 import { AlumnoService } from '../../core/services/alumno.service';
@@ -34,7 +35,7 @@ function normalizar(texto: string): string {
 @Component({
   selector: 'app-alumnos',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, HorarioComponent],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, HorarioComponent, BoletasBimestralesComponent],
   templateUrl: './alumnos.component.html',
   styleUrls: ['./alumnos.component.css']
 })
@@ -277,6 +278,9 @@ export class AlumnosComponent implements OnInit {
   alumnoHorario = signal<AlumnoResponse | null>(null);
   modalNotasAbierto = signal<boolean>(false);
   alumnoSeleccionadoNotas = signal<AlumnoResponse | null>(null);
+  matriculasAlumnoNotas = computed(() =>
+    this.matriculas().filter(m => m.alumnoId === this.alumnoSeleccionadoNotas()?.id)
+  );
   notasAlumno = signal<CalificacionResponse[]>([]);
   cargandoNotas = signal<boolean>(false);
 
