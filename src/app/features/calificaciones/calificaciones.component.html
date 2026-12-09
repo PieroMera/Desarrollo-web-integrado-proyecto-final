@@ -191,6 +191,7 @@
       </button>
       <app-evaluaciones-curso [aulaId]="aulaSeleccionada()!.id" [cursoId]="cursoSeleccionado()!.id"
                              [contexto]="cursoSeleccionado()!.nombre + ' · ' + aulaSeleccionada()!.grado + ' ' + aulaSeleccionada()!.seccion"
+                             [version]="versionPlanilla()"
                              [matriculas]="alumnosDelAula()" (verResumen)="seleccionarAlumno($event)" />
     </div>
   }
@@ -305,7 +306,7 @@
 
     <div class="row g-4">
       <!-- Columna Izquierda: Historial de los 4 Bimestres -->
-      <div class="col-12" [class.col-lg-7]="!isDocente()">
+      <div class="col-12" [class.col-lg-7]="mostrarNotaHistorica()">
         <div class="card border-0 shadow-sm h-100">
           <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
             <div>
@@ -335,42 +336,37 @@
                 @for (p of [1, 2, 3, 4]; track p) {
                   @let notaP = getNotaDePeriodo(p);
                   <div class="col-6 col-md-3">
-                    <div class="card h-100 border text-center p-3"
+                    <button type="button" class="card h-100 w-100 border text-center p-3 align-items-center"
                          [class.border-primary]="calForm.value.periodo === p"
                          [class.bg-light]="calForm.value.periodo === p"
-                         [class.pe-none]="isDocente()"
-                         (click)="!isDocente() && cambiarPeriodo(p)">
+                         [attr.aria-pressed]="calForm.value.periodo === p"
+                         (click)="cambiarPeriodo(p)">
                       <div class="small fw-bold text-muted mb-1">{{ p }}° Bimestre</div>
                       @if (notaP) {
                         <div class="display-6 fw-bold my-1" [class.text-success]="notaP.nota >= 11" [class.text-danger]="notaP.nota < 11">
                           {{ notaP.nota }}
                         </div>
-                        <span class="badge bg-light text-dark border small text-truncate d-block" title="{{ notaP.observacion }}">
+                        <span class="badge bg-light text-dark border small text-truncate d-block mw-100" title="{{ notaP.observacion }}">
                           {{ notaP.observacion || 'Calificado' }}
                         </span>
-                        @if (!isDocente()) { <div class="mt-2">
-                          <span class="badge bg-primary-subtle text-primary border" style="font-size: 0.65rem;">
-                            <i class="bi bi-pencil me-1"></i> Modificar
-                          </span>
-                        </div> }
                       } @else {
                         <div class="display-6 fw-bold my-1 text-muted opacity-25">--</div>
                         <span class="badge bg-secondary-subtle text-secondary small">Pendiente</span>
-                        @if (!isDocente()) { <div class="mt-2">
-                          <span class="badge bg-success-subtle text-success border" style="font-size: 0.65rem;">
-                            <i class="bi bi-plus me-1"></i> Calificar
-                          </span>
-                        </div> }
                       }
-                    </div>
+                    </button>
                   </div>
                 }
               </div>
 
-              <!-- Detalle de evaluaciones registradas -->
+              <app-desglose-evaluaciones [aulaId]="aulaSeleccionada()!.id" [cursoId]="cursoSeleccionado()!.id"
+                                         [matriculaId]="m.id" [bimestre]="periodoFormulario() ?? 1"
+                                         [notaFinal]="notaExistenteEnPeriodo()?.nota ?? null"
+                                         [editable]="m.estado === 'ACTIVA'"
+                                         (sinEvaluaciones)="sinEvaluaciones.set($event)"
+                                         (cambiosGuardados)="sincronizarEvaluaciones()" />
               @if (notasDelCursoActual().length > 0) {
                 <div class="border rounded p-3 bg-light">
-                  <h6 class="fw-bold mb-2 small text-dark text-uppercase">Detalle de Calificaciones Registradas:</h6>
+                  <h6 class="fw-bold mb-2 small text-dark text-uppercase">Notas finales registradas</h6>
                   <ul class="list-group list-group-flush bg-transparent">
                     @for (n of notasDelCursoActual(); track n.id) {
                       <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center px-0 py-2">
@@ -391,63 +387,22 @@
         </div>
       </div>
 
-      @if (!isDocente()) {
+      @if (mostrarNotaHistorica()) {
       <!-- Columna Derecha: Formulario de Nueva Nota / Edición -->
       <div class="col-12 col-lg-5">
         <div class="card border-0 shadow-sm border-top border-4 border-primary h-100">
           <div class="card-header bg-white py-3 border-0">
             <h5 class="fw-bold mb-0 text-dark">
               <i class="bi bi-pencil-square text-primary me-2"></i>
-              {{ notaExistenteEnPeriodo() ? 'Modificar Calificación' : 'Registrar Calificación' }}
+              Corregir nota histórica
             </h5>
             <small class="text-muted">
-              {{ notaExistenteEnPeriodo() ? 'Actualizando nota del periodo ' + calForm.value.periodo : 'Ingresando nueva nota para ' + calForm.value.periodo + '° Bimestre' }}
+              El bimestre {{ calForm.value.periodo }} solo tiene una nota final registrada.
             </small>
           </div>
 
           <div class="card-body p-4 pt-1">
             <form [formGroup]="calForm" (ngSubmit)="guardarNota()">
-              @if (authService.hasRole('ADMIN') && !notaExistenteEnPeriodo()) {
-                <div class="mb-3">
-                  <label class="form-label" for="docente-nota">Docente asignado</label>
-                  <select id="docente-nota" class="form-select" formControlName="docenteId">
-                    <option [ngValue]="null">Seleccionar docente</option>
-                    @for (asignacion of docentesDelCurso(); track asignacion.id) {
-                      <option [ngValue]="asignacion.docenteId">{{ asignacion.docente }}</option>
-                    }
-                  </select>
-                </div>
-              }
-              <!-- Selector de Bimestre -->
-              <div class="mb-3">
-                <label class="form-label fw-medium">Periodo / Bimestre a Evaluar <span class="text-danger">*</span></label>
-                <div class="btn-group w-100" role="group">
-                  @for (p of [1, 2, 3, 4]; track p) {
-                    <button type="button"
-                            class="btn"
-                            [class.btn-primary]="calForm.value.periodo === p"
-                            [class.btn-outline-primary]="calForm.value.periodo !== p"
-                            (click)="cambiarPeriodo(p)">
-                      {{ p }}° Bim
-                    </button>
-                  }
-                </div>
-              </div>
-
-              <!-- Tipo de Evaluación Rápida (Chips / Motivo) -->
-              <div class="mb-3">
-                <label class="form-label fw-medium">Tipo de Evaluación (Motivo) <span class="text-danger">*</span></label>
-                <div class="d-flex flex-wrap gap-1">
-                  @for (tipo of tiposEvaluacion; track tipo) {
-                    <span class="badge bg-light text-dark border p-2 chip-evaluacion"
-                          [class.active]="tipoSeleccionado() === tipo"
-                          (click)="seleccionarTipo(tipo)">
-                      {{ tipo }}
-                    </span>
-                  }
-                </div>
-              </div>
-
               <!-- Nota Vigesimal (0 a 20) -->
               <div class="mb-3">
                 <label class="form-label fw-medium d-flex justify-content-between">
@@ -460,7 +415,7 @@
                 </label>
                 <input
                   type="number"
-                  step="0.1"
+                  step="0.01"
                   min="0"
                   max="20"
                   class="form-control form-control-lg text-center fw-bold"
@@ -475,27 +430,17 @@
 
               <!-- Observación / Descripción del motivo -->
               <div class="mb-4">
-                <label class="form-label fw-medium">Descripción de la Evaluación</label>
+                <label class="form-label fw-medium">Observación</label>
                 <input
                   type="text"
                   class="form-control"
-                  placeholder="Ej. Examen Bimestral - Temas 1 al 4"
                   formControlName="observacion"
                 />
-                <small class="text-muted" style="font-size: 0.72rem;">Indica qué examen, práctica o actividad motivó esta nota.</small>
               </div>
-
-              @if (notaExistenteEnPeriodo()) {
-                <div class="alert alert-warning small py-2 mb-3">
-                  <i class="bi bi-exclamation-triangle me-1"></i>
-                  Ya existe una nota registrada ({{ notaExistenteEnPeriodo()?.nota }}). Al guardar se actualizará en la base de datos MySQL.
-                </div>
-              }
 
               <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm"
                       [disabled]="!notasCargadas() || guardandoNota()">
-                <i class="bi" [class.bi-save]="!notaExistenteEnPeriodo()" [class.bi-arrow-repeat]="notaExistenteEnPeriodo()"></i>
-                {{ notaExistenteEnPeriodo() ? 'Actualizar Calificación' : 'Guardar Calificación en BD' }}
+                Guardar nota histórica
               </button>
             </form>
           </div>

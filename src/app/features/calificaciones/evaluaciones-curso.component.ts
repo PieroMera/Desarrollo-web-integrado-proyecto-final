@@ -85,7 +85,7 @@ interface Planilla {
                     </td>
                     <td>
                       <button type="button" class="btn btn-outline-secondary btn-sm"
-                              [disabled]="guardando()" (click)="verResumen.emit(m)">Ver resumen</button>
+                              [disabled]="guardando() || borradores().size > 0" (click)="verResumen.emit(m)">Ver resumen</button>
                     </td>
                   </tr>
                 } @empty {
@@ -109,6 +109,7 @@ export class EvaluacionesCursoComponent {
   readonly cursoId = input.required<number>();
   readonly matriculas = input.required<MatriculaResponse[]>();
   readonly contexto = input.required<string>();
+  readonly version = input(0);
   readonly verResumen = output<MatriculaResponse>();
   readonly busqueda = signal('');
   readonly alumnosVisibles = computed(() => {
@@ -147,6 +148,7 @@ export class EvaluacionesCursoComponent {
 
   constructor() {
     effect(onCleanup => {
+      this.version();
       const url = this.url();
       this.planilla.set(null);
       this.error.set('');

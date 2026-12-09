@@ -8,10 +8,11 @@ import { CalificacionService } from '../../core/services/calificacion.service';
 import { MatriculaService } from '../../core/services/matricula.service';
 import { AcademicoService } from '../../core/services/academico.service';
 import { AuthService } from '../../core/services/auth.service';
-import { CalificacionRequest, CalificacionResponse } from '../../core/models/calificacion.models';
+import { CalificacionResponse } from '../../core/models/calificacion.models';
 import { MatriculaResponse } from '../../core/models/matricula.models';
 import { CursoResponse, AulaResponse, AsignacionResponse } from '../../core/models/academico.models';
 import { EvaluacionesCursoComponent } from './evaluaciones-curso.component';
+import { DesgloseEvaluacionesComponent } from './desglose-evaluaciones.component';
 
 function normalizar(texto: string): string {
   return (texto || '')
@@ -24,7 +25,7 @@ function normalizar(texto: string): string {
 @Component({
   selector: 'app-calificaciones',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, EvaluacionesCursoComponent],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink, EvaluacionesCursoComponent, DesgloseEvaluacionesComponent],
   templateUrl: './calificaciones.component.html',
   styleUrls: ['./calificaciones.component.css']
 })
@@ -49,6 +50,8 @@ export class CalificacionesComponent implements OnInit {
   cursoSeleccionado = signal<CursoResponse | null>(null);
   aulaSeleccionada = signal<AulaResponse | null>(null);
   matriculaSeleccionada = signal<MatriculaResponse | null>(null);
+  sinEvaluaciones = signal(false);
+  versionPlanilla = signal(0);
 
   // Calificaciones del alumno seleccionado
   notasAlumno = signal<CalificacionResponse[]>([]);
@@ -62,18 +65,14 @@ export class CalificacionesComponent implements OnInit {
   mensajeExito = signal<string | null>(null);
   mensajeError = signal<string | null>(null);
 
-  // Chips de tipo de evaluación rápida
-  tiposEvaluacion = ['Examen Bimestral', 'Práctica Calificada', 'Tarea / Proyecto', 'Participación Oral', 'Examen de Recuperación'];
-  tipoSeleccionado = signal<string>('Examen Bimestral');
-
   calForm = this.fb.group({
     periodo: [1, [Validators.required, Validators.min(1), Validators.max(4)]],
-    docenteId: [null as number | null],
     nota: [null as number | null, [Validators.required, Validators.min(0), Validators.max(20)]],
-    observacion: ['Examen Bimestral', [Validators.maxLength(200)]]
+    observacion: ['', [Validators.maxLength(200)]]
   });
 
-  private periodoFormulario = toSignal(this.calForm.controls.periodo.valueChanges, { initialValue: 1 });
+  readonly periodoFormulario = toSignal(this.calForm.controls.periodo.valueChanges, { initialValue: 1 });
+  mostrarNotaHistorica = computed(() => !this.isDocente() && this.sinEvaluaciones() && !!this.notaExistenteEnPeriodo());
 
   matriculaFicha = computed(() => this.matriculas()
     .filter(m => m.alumnoId === this.alumnoDesdeFicha() && m.estado === 'ACTIVA')
@@ -85,10 +84,6 @@ export class CalificacionesComponent implements OnInit {
     const ids = new Set(asignaciones.filter(a => a.aulaId === aulaId).map(a => a.cursoId));
     return this.cursos().filter(curso => ids.has(curso.id));
   });
-
-  docentesDelCurso = computed(() => this.asignaciones().filter(a =>
-    a.cursoId === this.cursoSeleccionado()?.id && a.aulaId === this.aulaSeleccionada()?.id
-  ));
 
   isDocente(): boolean {
     return this.authService.hasRole('DOCENTE') && !this.authService.hasAnyRole(['ADMIN', 'DIRECTOR']);
@@ -241,12 +236,11 @@ export class CalificacionesComponent implements OnInit {
   }
 
   seleccionarAlumno(m: MatriculaResponse): void {
+    this.sinEvaluaciones.set(false);
     this.matriculaSeleccionada.set(m);
     this.mensajeError.set(null);
     this.mensajeExito.set(null);
     this.notasAlumno.set([]);
-    const docentes = this.docentesDelCurso();
-    this.calForm.controls.docenteId.setValue(docentes.length === 1 ? docentes[0].docenteId : null);
     this.cargarNotasAlumno(m.alumnoId);
   }
 
@@ -263,18 +257,24 @@ export class CalificacionesComponent implements OnInit {
     }
   }
 
-  cargarNotasAlumno(alumnoId: number): void {
+  cargarNotasAlumno(alumnoId: number, conservarBimestre = false): void {
     const matriculaId = this.matriculaSeleccionada()?.id;
     const cursoId = this.cursoSeleccionado()?.id;
-    this.notasCargadas.set(false);
-    this.cargandoNotas.set(true);
+    if (!conservarBimestre) {
+      this.notasCargadas.set(false);
+      this.cargandoNotas.set(true);
+    }
     this.calificacionService.getCalificacionesByAlumno(alumnoId).subscribe({
       next: (notas) => {
         if (this.matriculaSeleccionada()?.id !== matriculaId || this.cursoSeleccionado()?.id !== cursoId) return;
         this.notasAlumno.set(notas);
         this.notasCargadas.set(true);
         this.cargandoNotas.set(false);
-        this.autoSeleccionarSiguientePeriodo();
+        if (conservarBimestre) {
+          this.cambiarPeriodo(this.periodoFormulario() ?? 1);
+        } else {
+          this.autoSeleccionarSiguientePeriodo();
+        }
       },
       error: (err) => {
         if (this.matriculaSeleccionada()?.id !== matriculaId || this.cursoSeleccionado()?.id !== cursoId) return;
@@ -283,6 +283,12 @@ export class CalificacionesComponent implements OnInit {
         this.mensajeError.set(err.error?.message || 'Error al obtener calificaciones del alumno.');
       }
     });
+  }
+
+  sincronizarEvaluaciones(): void {
+    this.versionPlanilla.update(version => version + 1);
+    const alumno = this.matriculaSeleccionada();
+    if (alumno) this.cargarNotasAlumno(alumno.alumnoId, true);
   }
 
   autoSeleccionarSiguientePeriodo(): void {
@@ -309,21 +315,8 @@ export class CalificacionesComponent implements OnInit {
     } else {
       this.calForm.patchValue({
         nota: null,
-        observacion: this.tipoSeleccionado()
+        observacion: ''
       });
-    }
-  }
-
-  seleccionarTipo(tipo: string): void {
-    this.tipoSeleccionado.set(tipo);
-    const notaActual = this.notaExistenteEnPeriodo();
-    if (!notaActual) {
-      this.calForm.patchValue({ observacion: tipo });
-    } else {
-      const obs = this.calForm.value.observacion || '';
-      if (!obs.includes(tipo)) {
-        this.calForm.patchValue({ observacion: tipo + ' - ' + obs });
-      }
     }
   }
 
@@ -332,7 +325,7 @@ export class CalificacionesComponent implements OnInit {
   }
 
   guardarNota(): void {
-    if (!this.notasCargadas() || this.guardandoNota()) return;
+    if (!this.mostrarNotaHistorica() || !this.notasCargadas() || this.guardandoNota()) return;
     if (this.calForm.invalid) {
       this.calForm.markAllAsTouched();
       return;
@@ -342,61 +335,25 @@ export class CalificacionesComponent implements OnInit {
     const c = this.cursoSeleccionado();
     if (!m || !c) return;
 
-    const periodo = Number(this.calForm.value.periodo);
     const nota = Number(this.calForm.value.nota);
     const observacion = this.calForm.value.observacion || undefined;
     const existente = this.notaExistenteEnPeriodo();
-    const docenteId = this.calForm.controls.docenteId.value ?? undefined;
-    if (!existente && this.authService.hasRole('ADMIN') && !docenteId) {
-      this.mensajeError.set('Selecciona un docente asignado al curso y al aula.');
-      return;
-    }
+    if (!existente) return;
     this.guardandoNota.set(true);
-
-    if (existente) {
-      // Modo Actualización
-      this.calificacionService.actualizarCalificacion(existente.id, { nota, observacion }).subscribe({
-        next: (actualizada) => {
-          this.guardandoNota.set(false);
-          if (this.matriculaSeleccionada()?.id !== m.id || this.cursoSeleccionado()?.id !== c.id) return;
-          this.mensajeExito.set(`Nota de Bimestre ${actualizada.periodo} actualizada a ${actualizada.nota} en ${actualizada.curso}.`);
-          this.mensajeError.set(null);
-          this.cargarNotasAlumno(m.alumnoId);
-        },
-        error: (err) => {
-          this.guardandoNota.set(false);
-          if (this.matriculaSeleccionada()?.id !== m.id || this.cursoSeleccionado()?.id !== c.id) return;
-          this.mensajeExito.set(null);
-          this.mensajeError.set(err.error?.message || 'Error al actualizar calificación.');
-        }
-      });
-    } else {
-      // Modo Registro Nuevo
-      const payload: CalificacionRequest = {
-        matriculaId: m.id,
-        cursoId: c.id,
-        periodo,
-        nota,
-        observacion,
-        docenteId: this.authService.hasRole('ADMIN') ? docenteId : undefined
-      };
-
-      this.calificacionService.registrarCalificacion(payload).subscribe({
-        next: (nueva) => {
-          this.guardandoNota.set(false);
-          if (this.matriculaSeleccionada()?.id !== m.id || this.cursoSeleccionado()?.id !== c.id) return;
-          this.mensajeExito.set(`Calificación de ${nueva.nota} registrada con éxito en Bimestre ${nueva.periodo} (${nueva.curso}).`);
-          this.mensajeError.set(null);
-          this.cargarNotasAlumno(m.alumnoId);
-        },
-        error: (err) => {
-          this.guardandoNota.set(false);
-          if (this.matriculaSeleccionada()?.id !== m.id || this.cursoSeleccionado()?.id !== c.id) return;
-          this.mensajeExito.set(null);
-          const detalle = err.error?.details ? ` (${err.error.details.join(', ')})` : '';
-          this.mensajeError.set((err.error?.message || 'Error al registrar calificación.') + detalle);
-        }
-      });
-    }
+    this.calificacionService.actualizarCalificacion(existente.id, { nota, observacion }).subscribe({
+      next: actualizada => {
+        this.guardandoNota.set(false);
+        if (this.matriculaSeleccionada()?.id !== m.id || this.cursoSeleccionado()?.id !== c.id) return;
+        this.mensajeExito.set(`Nota histórica del bimestre ${actualizada.periodo} actualizada a ${actualizada.nota}.`);
+        this.mensajeError.set(null);
+        this.sincronizarEvaluaciones();
+      },
+      error: err => {
+        this.guardandoNota.set(false);
+        if (this.matriculaSeleccionada()?.id !== m.id || this.cursoSeleccionado()?.id !== c.id) return;
+        this.mensajeExito.set(null);
+        this.mensajeError.set(err.error?.message || 'No se pudo guardar la nota histórica.');
+      }
+    });
   }
 }
