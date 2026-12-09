@@ -1,0 +1,215 @@
+<div class="container-fluid py-2">
+  <div class="mb-4">
+    <h4 class="fw-bold text-secondary mb-1">
+      <i class="bi bi-person-circle me-2 text-primary"></i> Mi Perfil
+    </h4>
+    <p class="text-muted small mb-0">Administra tus datos personales y tu contraseña de acceso.</p>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="alert alert-danger d-flex align-items-center" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+      <div>{{ errorMessage() }}</div>
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div class="alert alert-success d-flex align-items-center" role="alert">
+      <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+      <div>{{ successMessage() }}</div>
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="d-flex justify-content-center py-5">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Cargando...</span>
+      </div>
+    </div>
+  } @else {
+    <div class="row g-4">
+      <!-- Datos personales -->
+      <div class="col-12 col-lg-7">
+        <div class="card shadow-sm border-0 rounded-4 overflow-hidden h-100">
+          <div class="bg-primary-custom text-white p-3 d-flex align-items-center">
+            <i class="bi bi-person-vcard me-2 fs-4"></i>
+            <h6 class="mb-0 fw-bold">Datos personales</h6>
+          </div>
+          <div class="card-body p-4">
+            <form [formGroup]="datosForm" (ngSubmit)="guardarDatos()">
+              <div class="row g-3">
+                <div class="col-12 col-md-6">
+                  <label for="nombres" class="form-label fw-medium text-muted">Nombres</label>
+                  <input
+                    type="text"
+                    id="nombres"
+                    class="form-control"
+                    formControlName="nombres"
+                    autocomplete="given-name"
+                    [class.is-invalid]="datosForm.get('nombres')?.touched && datosForm.get('nombres')?.invalid"
+                  />
+                  @if (datosForm.get('nombres')?.touched && datosForm.get('nombres')?.invalid) {
+                    <div class="text-danger small mt-1">Ingrese sus nombres (máximo 100 caracteres).</div>
+                  }
+                </div>
+
+                <div class="col-12 col-md-6">
+                  <label for="apellidos" class="form-label fw-medium text-muted">Apellidos</label>
+                  <input
+                    type="text"
+                    id="apellidos"
+                    class="form-control"
+                    formControlName="apellidos"
+                    autocomplete="family-name"
+                    [class.is-invalid]="datosForm.get('apellidos')?.touched && datosForm.get('apellidos')?.invalid"
+                  />
+                  @if (datosForm.get('apellidos')?.touched && datosForm.get('apellidos')?.invalid) {
+                    <div class="text-danger small mt-1">Ingrese sus apellidos (máximo 120 caracteres).</div>
+                  }
+                </div>
+
+                <div class="col-12">
+                  <label for="correo" class="form-label fw-medium text-muted">Correo electrónico</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope text-muted"></i></span>
+                    <input
+                      type="email"
+                      id="correo"
+                      class="form-control border-start-0"
+                      formControlName="correo"
+                      autocomplete="email"
+                      [class.is-invalid]="datosForm.get('correo')?.touched && datosForm.get('correo')?.invalid"
+                    />
+                  </div>
+                  @if (datosForm.get('correo')?.touched && datosForm.get('correo')?.invalid) {
+                    <div class="text-danger small mt-1">Ingrese un correo válido (máximo 160 caracteres).</div>
+                  }
+                </div>
+              </div>
+
+              <div class="row g-3 mt-1">
+                <div class="col-12 col-md-6">
+                  <label class="form-label fw-medium text-muted d-block">Roles</label>
+                  <div class="d-flex flex-wrap gap-1">
+                    @for (rol of perfil()?.roles ?? []; track rol) {
+                      <span class="badge bg-primary-custom text-white">{{ rol }}</span>
+                    }
+                    @if (!perfil()?.roles?.length) {
+                      <span class="text-muted small">Sin roles asignados</span>
+                    }
+                  </div>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label fw-medium text-muted d-block">Miembro desde</label>
+                  <span class="text-dark small">
+                    {{ perfil()?.creadoEn ? (perfil()!.creadoEn | date: 'dd/MM/yyyy') : '—' }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-end mt-4">
+                <button
+                  type="submit"
+                  class="btn btn-primary fw-semibold rounded-3 px-4 d-flex align-items-center justify-content-center"
+                  [disabled]="isSaving()"
+                >
+                  @if (isSaving()) {
+                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                    Guardando...
+                  } @else {
+                    <i class="bi bi-save me-2"></i> Guardar cambios
+                  }
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cambiar contraseña -->
+      <div class="col-12 col-lg-5">
+        <div class="card shadow-sm border-0 rounded-4 overflow-hidden h-100">
+          <div class="bg-primary-custom text-white p-3 d-flex align-items-center">
+            <i class="bi bi-shield-lock me-2 fs-4"></i>
+            <h6 class="mb-0 fw-bold">Cambiar contraseña</h6>
+          </div>
+          <div class="card-body p-4">
+            <form [formGroup]="passwordForm" (ngSubmit)="cambiarPassword()">
+              <div class="mb-3">
+                <label for="passwordActual" class="form-label fw-medium text-muted">Contraseña actual</label>
+                <input
+                  type="password"
+                  id="passwordActual"
+                  class="form-control"
+                  formControlName="passwordActual"
+                  autocomplete="current-password"
+                  [class.is-invalid]="passwordForm.get('passwordActual')?.touched && passwordForm.get('passwordActual')?.invalid"
+                />
+                @if (passwordForm.get('passwordActual')?.touched && passwordForm.get('passwordActual')?.invalid) {
+                  <div class="text-danger small mt-1">Ingrese su contraseña actual.</div>
+                }
+              </div>
+
+              <div class="mb-3">
+                <label for="passwordNueva" class="form-label fw-medium text-muted">Nueva contraseña</label>
+                <input
+                  type="password"
+                  id="passwordNueva"
+                  class="form-control"
+                  formControlName="passwordNueva"
+                  autocomplete="new-password"
+                  [class.is-invalid]="passwordForm.get('passwordNueva')?.touched && passwordForm.get('passwordNueva')?.invalid"
+                />
+                @if (passwordForm.get('passwordNueva')?.touched && passwordForm.get('passwordNueva')?.invalid) {
+                  <div class="text-danger small mt-1">La nueva contraseña debe tener al menos 6 caracteres.</div>
+                }
+              </div>
+
+              <div class="mb-3">
+                <label for="confirmarPassword" class="form-label fw-medium text-muted">Confirmar nueva contraseña</label>
+                <input
+                  type="password"
+                  id="confirmarPassword"
+                  class="form-control"
+                  formControlName="confirmarPassword"
+                  autocomplete="new-password"
+                  [class.is-invalid]="
+                    (passwordForm.get('confirmarPassword')?.touched && passwordForm.get('confirmarPassword')?.invalid) ||
+                    (passwordForm.hasError('noCoinciden') && passwordForm.get('confirmarPassword')?.touched)
+                  "
+                />
+                @if (
+                  passwordForm.get('confirmarPassword')?.touched &&
+                  (passwordForm.get('confirmarPassword')?.invalid || passwordForm.hasError('noCoinciden'))
+                ) {
+                  <div class="text-danger small mt-1">
+                    @if (passwordForm.get('confirmarPassword')?.hasError('required')) {
+                      La confirmación es requerida.
+                    } @else {
+                      Las contraseñas no coinciden.
+                    }
+                  </div>
+                }
+              </div>
+
+              <div class="d-flex justify-content-end mt-4">
+                <button
+                  type="submit"
+                  class="btn btn-primary fw-semibold rounded-3 px-4 d-flex align-items-center justify-content-center"
+                  [disabled]="isChangingPassword()"
+                >
+                  @if (isChangingPassword()) {
+                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                    Actualizando...
+                  } @else {
+                    <i class="bi bi-key me-2"></i> Actualizar contraseña
+                  }
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

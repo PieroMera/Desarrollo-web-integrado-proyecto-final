@@ -13,6 +13,7 @@ import { AulasComponent } from './features/aulas/aulas.component';
 import { MatriculasComponent } from './features/matriculas/matriculas.component';
 import { CalificacionesComponent } from './features/calificaciones/calificaciones.component';
 import { AsistenciasComponent } from './features/asistencias/asistencias.component';
+import { PerfilComponent } from './features/perfil/perfil.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -24,6 +25,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: 'home', component: DashboardHomeComponent },
+      { path: 'perfil', component: PerfilComponent },
       { path: 'alumnos', component: AlumnosComponent },
       {
         path: 'docentes',
