@@ -60,6 +60,11 @@
                 @if (loginForm.get('password')?.touched && loginForm.get('password')?.invalid) {
                   <div class="text-danger small mt-1">La contraseña es requerida (mínimo 6 caracteres).</div>
                 }
+                <div class="text-end mt-2">
+                  <a routerLink="/forgot-password" class="text-decoration-none small fw-semibold">
+                    ¿Olvidaste tu contraseña?
+                  </a>
+                </div>
               </div>
 
               <!-- Submit Button -->

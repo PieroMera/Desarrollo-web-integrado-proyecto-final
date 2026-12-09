@@ -3,7 +3,12 @@ import { API_URL } from '../config/api-url';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
-import { LoginRequest, AuthResponse, UsuarioInfo } from '../models/auth.models';
+import {
+  LoginRequest,
+  AuthResponse,
+  UsuarioInfo,
+  MessageResponse
+} from '../models/auth.models';
 
 @Injectable({
   providedIn: 'root'
@@ -29,6 +34,14 @@ export class AuthService {
         this.currentUser.set(userInfo);
       })
     );
+  }
+
+  forgotPassword(correo: string): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.apiUrl}/forgot-password`, { correo });
+  }
+
+  resetPassword(token: string, password: string): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.apiUrl}/reset-password`, { token, password });
   }
 
   logout(): void {

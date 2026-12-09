@@ -1,6 +1,8 @@
 ﻿import { Routes } from '@angular/router';
 import { authGuard, roleGuard } from './core/guards/auth.guard';
 import { LoginComponent } from './features/auth/login/login.component';
+import { ForgotPasswordComponent } from './features/auth/forgot-password/forgot-password.component';
+import { ResetPasswordComponent } from './features/auth/reset-password/reset-password.component';
 import { DashboardLayoutComponent } from './layout/dashboard/dashboard-layout.component';
 import { DashboardHomeComponent } from './features/dashboard-home/dashboard-home.component';
 import { AlumnosComponent } from './features/alumnos/alumnos.component';
@@ -14,6 +16,8 @@ import { AsistenciasComponent } from './features/asistencias/asistencias.compone
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
+  { path: 'forgot-password', component: ForgotPasswordComponent },
+  { path: 'reset-password', component: ResetPasswordComponent },
   {
     path: 'dashboard',
     component: DashboardLayoutComponent,
