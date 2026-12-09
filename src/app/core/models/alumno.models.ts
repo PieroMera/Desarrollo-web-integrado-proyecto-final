@@ -2,7 +2,6 @@
 export type EstadoAlumno = 'ACTIVO' | 'RETIRADO' | 'EGRESADO';
 
 export interface AlumnoRequest {
-  codigoAlumno: string;
   nombres: string;
   apellidos: string;
   fechaNacimiento: string; // YYYY-MM-DD

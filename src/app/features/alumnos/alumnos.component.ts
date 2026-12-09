@@ -5,6 +5,7 @@ import { BoletasBimestralesComponent } from './boletas-bimestrales.component';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
 import { AlumnoService } from '../../core/services/alumno.service';
+import { CodigoEscolarService } from '../../core/services/codigo-escolar.service';
 import { ApoderadoService } from '../../core/services/apoderado.service';
 import { CalificacionService } from '../../core/services/calificacion.service';
 import { AsistenciaService } from '../../core/services/asistencia.service';
@@ -41,6 +42,7 @@ function normalizar(texto: string): string {
 })
 export class AlumnosComponent implements OnInit {
   alumnoService = inject(AlumnoService);
+  private readonly codigos = inject(CodigoEscolarService);
   apoderadoService = inject(ApoderadoService);
   calificacionService = inject(CalificacionService);
   asistenciaService = inject(AsistenciaService);
@@ -288,7 +290,7 @@ export class AlumnosComponent implements OnInit {
   mensajeError = signal<string | null>(null);
 
   alumnoForm = this.fb.group({
-    codigoAlumno: ['', [Validators.required, Validators.maxLength(20)]],
+    codigoAlumno: [''],
     nombres: ['', [Validators.required, Validators.maxLength(100)]],
     apellidos: ['', [Validators.required, Validators.maxLength(120)]],
     fechaNacimiento: ['', [Validators.required]],
@@ -439,6 +441,9 @@ export class AlumnosComponent implements OnInit {
     this.alumnoSeleccionado.set(null);
     this.alumnoForm.reset({ sexo: 'M' });
     this.modalAbierto.set(true);
+    this.codigos.sugerir('ALUMNO').subscribe(codigo => {
+      if (this.modalAbierto() && !this.modoEdicion()) this.alumnoForm.controls.codigoAlumno.setValue(codigo);
+    });
   }
 
   abrirModalEditar(alumno: AlumnoResponse): void {
@@ -466,7 +471,6 @@ export class AlumnosComponent implements OnInit {
     }
 
     const payload: AlumnoRequest = {
-      codigoAlumno: this.alumnoForm.value.codigoAlumno!,
       nombres: this.alumnoForm.value.nombres!,
       apellidos: this.alumnoForm.value.apellidos!,
       fechaNacimiento: this.alumnoForm.value.fechaNacimiento!,
@@ -487,7 +491,7 @@ export class AlumnosComponent implements OnInit {
     } else {
       this.alumnoService.createAlumno(payload).subscribe({
         next: (res) => {
-          this.mensajeExito.set(`Alumno ${res.nombres} registrado con éxito.`);
+          this.mensajeExito.set(`Alumno ${res.nombres} registrado con el código ${res.codigoAlumno}.`);
           this.cargarAlumnos();
           this.cerrarModal();
         },

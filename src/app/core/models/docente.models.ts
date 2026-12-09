@@ -1,6 +1,5 @@
 ﻿export interface DocenteRequest {
   usuarioId: number;
-  codigoDocente: string;
   especialidad?: string;
   telefono?: string;
 }

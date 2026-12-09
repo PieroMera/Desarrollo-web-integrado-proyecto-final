@@ -153,8 +153,9 @@
             <!-- Datos profesionales del docente -->
             <div class="row g-2 mb-3">
               <div class="col-6">
-                <label class="form-label fw-medium">Código Docente <span class="text-danger">*</span></label>
-                <input type="text" class="form-control" formControlName="codigoDocente" placeholder="DOC-2026-004" />
+                <label class="form-label fw-medium" for="codigo-docente">Código docente</label>
+                <input id="codigo-docente" type="text" class="form-control" formControlName="codigoDocente" readonly
+                       placeholder="Se asigna al guardar" />
               </div>
               <div class="col-6">
                 <label class="form-label fw-medium">Teléfono</label>

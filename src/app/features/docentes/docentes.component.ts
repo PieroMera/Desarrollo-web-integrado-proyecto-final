@@ -2,6 +2,7 @@
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
 import { DocenteService } from '../../core/services/docente.service';
+import { CodigoEscolarService } from '../../core/services/codigo-escolar.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DocenteResponse, DocenteRequest } from '../../core/models/docente.models';
 
@@ -14,6 +15,7 @@ import { DocenteResponse, DocenteRequest } from '../../core/models/docente.model
 })
 export class DocentesComponent implements OnInit {
   docenteService = inject(DocenteService);
+  private readonly codigos = inject(CodigoEscolarService);
   authService = inject(AuthService);
   private fb = inject(FormBuilder);
 
@@ -32,7 +34,7 @@ export class DocentesComponent implements OnInit {
     apellidos: ['', [Validators.required, Validators.maxLength(120)]],
     correo: ['', [Validators.required, Validators.email, Validators.maxLength(160)]],
     password: ['Colegio2026*', [Validators.required, Validators.minLength(8)]],
-    codigoDocente: ['', [Validators.required, Validators.maxLength(20)]],
+    codigoDocente: [''],
     especialidad: ['', [Validators.maxLength(100)]],
     telefono: ['', [Validators.maxLength(25)]]
   });
@@ -68,13 +70,12 @@ export class DocentesComponent implements OnInit {
 
   abrirModalCrear(): void {
     this.docenteEditando.set(null);
-    const sugerido = `DOC-2026-00${this.docentes().length + 1}`;
     this.docenteForm.reset({
       nombres: '',
       apellidos: '',
       correo: '',
       password: 'Colegio2026*',
-      codigoDocente: sugerido,
+      codigoDocente: '',
       especialidad: 'Educación Primaria',
       telefono: ''
     });
@@ -84,6 +85,9 @@ export class DocentesComponent implements OnInit {
     this.mensajeError.set(null);
     this.mensajeExito.set(null);
     this.modalAbierto.set(true);
+    this.codigos.sugerir('DOCENTE').subscribe(codigo => {
+      if (this.modalAbierto() && !this.docenteEditando()) this.docenteForm.controls.codigoDocente.setValue(codigo);
+    });
   }
 
   abrirModalEditar(d: DocenteResponse): void {
@@ -122,7 +126,6 @@ export class DocentesComponent implements OnInit {
       // Modo Edición
       const payload: DocenteRequest = {
         usuarioId: d.usuarioId,
-        codigoDocente: this.docenteForm.value.codigoDocente!.trim().toUpperCase(),
         especialidad: this.docenteForm.value.especialidad ? this.docenteForm.value.especialidad.trim() : undefined,
         telefono: this.docenteForm.value.telefono ? this.docenteForm.value.telefono.trim() : undefined
       };
@@ -144,14 +147,13 @@ export class DocentesComponent implements OnInit {
         apellidos: this.docenteForm.getRawValue().apellidos!,
         correo: this.docenteForm.getRawValue().correo!,
         password: this.docenteForm.getRawValue().password || 'Colegio2026*',
-        codigoDocente: this.docenteForm.getRawValue().codigoDocente!,
         especialidad: this.docenteForm.getRawValue().especialidad || undefined,
         telefono: this.docenteForm.getRawValue().telefono || undefined
       };
 
       this.docenteService.crearDocenteConUsuario(nuevoPayload).subscribe({
         next: (creado) => {
-          this.mensajeExito.set(`Docente ${creado.nombres} ${creado.apellidos} registrado exitosamente con acceso a la intranet.`);
+          this.mensajeExito.set(`Docente ${creado.nombres} ${creado.apellidos} registrado con el código ${creado.codigoDocente}.`);
           this.cerrarModal();
           this.cargarDocentes();
         },

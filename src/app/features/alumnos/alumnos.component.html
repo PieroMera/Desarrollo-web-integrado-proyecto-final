@@ -615,8 +615,9 @@
         <form [formGroup]="alumnoForm" (ngSubmit)="guardar()">
           <div class="modal-body p-4">
             <div class="mb-3">
-              <label class="form-label fw-medium">Código de Estudiante <span class="text-danger">*</span></label>
-              <input type="text" class="form-control" formControlName="codigoAlumno" placeholder="Ej. AL-2026-001" />
+              <label class="form-label fw-medium" for="codigo-alumno">Código de estudiante</label>
+              <input id="codigo-alumno" type="text" class="form-control" formControlName="codigoAlumno" readonly
+                     placeholder="Se asigna al guardar" />
             </div>
             <div class="row g-2 mb-3">
               <div class="col-6">

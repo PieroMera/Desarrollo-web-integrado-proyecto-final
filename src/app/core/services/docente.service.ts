@@ -9,7 +9,6 @@ export interface NuevoDocentePayload {
   apellidos: string;
   correo: string;
   password?: string;
-  codigoDocente: string;
   especialidad?: string;
   telefono?: string;
 }
@@ -46,7 +45,6 @@ export class DocenteService {
       switchMap((usuarioCreado) => {
         const docentePayload: DocenteRequest = {
           usuarioId: usuarioCreado.id,
-          codigoDocente: datos.codigoDocente.trim().toUpperCase(),
           especialidad: datos.especialidad ? datos.especialidad.trim() : undefined,
           telefono: datos.telefono ? datos.telefono.trim() : undefined
         };
