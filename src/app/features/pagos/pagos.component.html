@@ -1,0 +1,383 @@
+<div class="container-fluid px-0">
+  <!-- Encabezado -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <a routerLink="/dashboard/matriculas" class="text-decoration-none small text-muted d-inline-flex align-items-center mb-1">
+        <i class="bi bi-arrow-left me-1"></i> Volver a matrículas
+      </a>
+      <h3 class="fw-bold mb-0 d-flex align-items-center">
+        <i class="bi bi-cash-coin text-danger me-2"></i> Estado de Cuenta
+      </h3>
+      <p class="text-muted mb-0">Gestión de matrícula y pensiones del alumno</p>
+    </div>
+    <button class="btn btn-outline-secondary" (click)="cargar()" [disabled]="isLoading()">
+      <i class="bi bi-arrow-clockwise me-1"></i> Actualizar
+    </button>
+  </div>
+
+  <!-- Alertas -->
+  @if (mensajeExito()) {
+    <div class="alert alert-success d-flex align-items-center alert-dismissible fade show" role="alert">
+      <i class="bi bi-check-circle-fill me-2"></i>
+      <span>{{ mensajeExito() }}</span>
+      <button type="button" class="btn-close" (click)="mensajeExito.set(null)"></button>
+    </div>
+  }
+  @if (mensajeError() && !modalAbierto()) {
+    <div class="alert alert-danger d-flex align-items-center alert-dismissible fade show" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>
+      <span>{{ mensajeError() }}</span>
+      <button type="button" class="btn-close" (click)="mensajeError.set(null)"></button>
+    </div>
+  }
+
+  <!-- Cargando -->
+  @if (isLoading() && !estadoCuenta()) {
+    <div class="text-center py-5">
+      <div class="spinner-border text-danger" role="status"></div>
+      <p class="text-muted mt-2 mb-0">Cargando estado de cuenta...</p>
+    </div>
+  }
+
+  @if (estadoCuenta(); as cuenta) {
+    <!-- Cabecera del alumno -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <div class="avatar-iniciales bg-danger-subtle text-danger">
+            <i class="bi bi-person-fill fs-5"></i>
+          </div>
+          <div>
+            <div class="fw-bold fs-5">{{ cuenta.alumno }}</div>
+            <div class="text-muted small">
+              Matrícula #{{ cuenta.matriculaId }} &bull; Año académico 2026
+            </div>
+          </div>
+        </div>
+        <span class="badge fs-6 px-3 py-2"
+              [class]="cuenta.matriculaPagada ? 'bg-success-subtle text-success border border-success' : 'bg-warning-subtle text-warning-emphasis border border-warning'">
+          <i class="bi" [class]="cuenta.matriculaPagada ? 'bi-check-circle-fill' : 'bi-clock-fill'"></i>
+          {{ cuenta.matriculaPagada ? 'Matrícula pagada' : 'Matrícula pendiente' }}
+        </span>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm kpi-card h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="text-muted small text-uppercase fw-semibold">Pensiones pagadas</div>
+                <div class="fs-3 fw-bold">{{ cuenta.pensionesPagadas }} / {{ cuenta.totalPensiones }}</div>
+              </div>
+              <i class="bi bi-calendar-check-fill fs-3 text-primary opacity-75"></i>
+            </div>
+            <div class="progress mt-2" style="height: 6px;">
+              <div class="progress-bar bg-primary" role="progressbar"
+                   [style.width.%]="porcentajePensiones()"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm kpi-card h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="text-muted small text-uppercase fw-semibold">Total pagado</div>
+                <div class="fs-3 fw-bold text-success">{{ soles(cuenta.totalPagado) }}</div>
+              </div>
+              <i class="bi bi-cash-stack fs-3 text-success opacity-75"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm kpi-card h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="text-muted small text-uppercase fw-semibold">Total pendiente</div>
+                <div class="fs-3 fw-bold text-danger">{{ soles(cuenta.totalPendiente) }}</div>
+              </div>
+              <i class="bi bi-exclamation-circle-fill fs-3 text-danger opacity-75"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm kpi-card h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="text-muted small text-uppercase fw-semibold">Pensión mensual</div>
+                <div class="fs-3 fw-bold">{{ soles(cuenta.montoPension) }}</div>
+              </div>
+              <i class="bi bi-receipt fs-3 text-secondary opacity-75"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Matrícula -->
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white fw-bold border-bottom">
+            <i class="bi bi-card-checklist me-2 text-danger"></i> Matrícula
+          </div>
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">Monto</span>
+              <span class="fw-bold">{{ soles(cuenta.montoMatricula) }}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">Estado</span>
+              <span class="badge" [class]="matriculaPago()?.estado === 'PAGADO' ? 'bg-success-subtle text-success border border-success' : 'bg-warning-subtle text-warning-emphasis border border-warning'">
+                {{ matriculaPago()?.estado === 'PAGADO' ? 'Pagado' : 'Pendiente' }}
+              </span>
+            </div>
+            @if (matriculaPago()?.estado === 'PAGADO') {
+              <div class="d-flex justify-content-between mb-2">
+                <span class="text-muted">Método</span>
+                <span>{{ metodoLabel(matriculaPago()?.metodo ?? null) }}</span>
+              </div>
+              <div class="d-flex justify-content-between mb-2">
+                <span class="text-muted">N° operación</span>
+                <span>{{ matriculaPago()?.nroOperacion || '—' }}</span>
+              </div>
+              <div class="d-flex justify-content-between mb-3">
+                <span class="text-muted">Fecha</span>
+                <span>{{ matriculaPago()?.fechaPago | date: 'dd/MM/yyyy HH:mm' }}</span>
+              </div>
+            } @else {
+              <p class="text-muted small mt-2">
+                Debe registrar el pago de matrícula para habilitar las pensiones.
+              </p>
+            }
+            <div class="mt-auto">
+              <button class="btn btn-danger w-100" (click)="abrirPagoMatricula()"
+                      [disabled]="!canPay() || matriculaPago()?.estado === 'PAGADO'">
+                <i class="bi bi-credit-card me-1"></i>
+                {{ matriculaPago()?.estado === 'PAGADO' ? 'Matrícula pagada' : 'Pagar matrícula' }}
+              </button>
+              @if (!canPay()) {
+                <div class="form-text text-center mt-2">Solo el apoderado puede registrar pagos. Vista de solo lectura.</div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pensiones -->
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white fw-bold border-bottom d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-calendar3 me-2 text-danger"></i> Pensiones ({{ cuenta.totalPensiones }} cuotas)</span>
+            <span class="badge bg-danger-subtle text-danger border border-danger">
+              {{ cuenta.pensionesPagadas }} pagadas
+            </span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th style="width: 40px;">#</th>
+                  <th>Cuota</th>
+                  <th class="text-end">Monto</th>
+                  <th class="text-center">Estado</th>
+                  <th>Método</th>
+                  <th>N° Operación</th>
+                  <th>Fecha</th>
+                  <th class="text-center pe-3">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of pensiones(); track p.id) {
+                  <tr>
+                    <td class="text-muted">{{ p.periodo }}</td>
+                    <td class="fw-semibold">{{ getMes(p.periodo) }}</td>
+                    <td class="text-end">{{ soles(p.monto) }}</td>
+                    <td class="text-center">
+                      <span class="badge" [class]="estadoBadge(p.estado)">{{ p.estado }}</span>
+                    </td>
+                    <td>{{ metodoLabel(p.metodo) }}</td>
+                    <td class="text-muted small">{{ p.nroOperacion || '—' }}</td>
+                    <td class="text-muted small">
+                      {{ p.fechaPago ? (p.fechaPago | date: 'dd/MM/yyyy HH:mm') : '—' }}
+                    </td>
+                    <td class="text-center pe-3">
+                      @if (p.estado === 'PAGADO') {
+                        <span class="text-success small"><i class="bi bi-check-circle-fill"></i> Pagado</span>
+                      } @else {
+                        <button class="btn btn-sm btn-outline-danger"
+                                (click)="abrirPagoPension(p)"
+                                [disabled]="!puedePagarPension(p)">
+                          <i class="bi bi-credit-card me-1"></i> Pagar
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (!cuenta.matriculaPagada) {
+            <div class="card-footer bg-warning-subtle text-warning-emphasis small">
+              <i class="bi bi-info-circle me-1"></i>
+              Las pensiones se habilitan cuando la matrícula esté pagada.
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal de pago -->
+  @if (seleccion(); as sel) {
+    <div class="modal d-block" tabindex="-1" role="dialog" style="background: rgba(0,0,0,0.45);">
+      <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content border-0 shadow">
+          <div class="modal-header bg-danger text-white">
+            <h5 class="modal-title">
+              <i class="bi bi-credit-card me-2"></i> Registrar pago — {{ sel.etiqueta }}
+            </h5>
+            <button type="button" class="btn-close btn-close-white" (click)="cerrarModal()" [disabled]="saving()"></button>
+          </div>
+          <div class="modal-body" [formGroup]="pagoForm">
+            @if (mensajeError()) {
+              <div class="alert alert-danger py-2 small" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ mensajeError() }}
+              </div>
+            }
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Monto a pagar</label>
+              <div class="fs-4 fw-bold text-danger">
+                {{ soles(sel.tipo === 'MATRICULA' ? (estadoCuenta()?.montoMatricula ?? 0) : (estadoCuenta()?.montoPension ?? 0)) }}
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Método de pago</label>
+              <div class="row g-2">
+                @for (m of metodos; track m) {
+                  <div class="col-6">
+                    <button type="button"
+                            class="metodo-card w-100"
+                            [class.selected]="metodoSeleccionado() === m"
+                            (click)="elegirMetodo(m)">
+                      <i class="bi"
+                         [class]="m === 'TARJETA' ? 'bi-credit-card-2-front' : (m === 'YAPE' ? 'bi-phone' : (m === 'EFECTIVO' ? 'bi-cash-coin' : 'bi-bank'))"></i>
+                      <span>{{ etiquetaMetodo[m] }}</span>
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+
+            @if (esTarjeta()) {
+              <div class="card-tarjeta mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-semibold text-danger">
+                    <i class="bi bi-credit-card-2-front me-1"></i> Datos de la tarjeta
+                  </span>
+                  <i class="bi bi-lock-fill text-muted" title="Conexión segura"></i>
+                </div>
+
+                @if (errorTarjeta()) {
+                  <div class="alert alert-danger py-2 small" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ errorTarjeta() }}
+                  </div>
+                }
+
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold mb-1">Número de tarjeta</label>
+                  <input type="text" class="form-control font-monospace" formControlName="numeroTarjeta"
+                         maxlength="19" inputmode="numeric" placeholder="1234 5678 9012 3456"
+                         autocomplete="off" (input)="onNumeroTarjetaInput($event)">
+                  <div class="form-text">Debe contener exactamente 16 dígitos. Se acepta cualquier dato inventado.</div>
+                </div>
+
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold mb-1">Titular de la tarjeta</label>
+                  <input type="text" class="form-control" formControlName="titular"
+                         placeholder="NOMBRE APELLIDO">
+                </div>
+
+                <div class="row g-2">
+                  <div class="col-6">
+                    <label class="form-label small fw-semibold mb-1">Vencimiento</label>
+                    <input type="text" class="form-control" formControlName="vencimiento"
+                           maxlength="5" inputmode="numeric" placeholder="MM/AA"
+                           autocomplete="off" (input)="onVencimientoInput($event)">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small fw-semibold mb-1">CVV</label>
+                    <input type="text" class="form-control" formControlName="cvv"
+                           maxlength="4" inputmode="numeric" placeholder="123"
+                           autocomplete="off" (input)="onCvvInput($event)">
+                  </div>
+                </div>
+              </div>
+            } @else if (esYape()) {
+              <div class="yape-card mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-semibold" style="color:#742284;">
+                    <i class="bi bi-phone me-1"></i> Pago con Yape
+                  </span>
+                  <span class="badge" style="background:#742284;">YAPE</span>
+                </div>
+
+                <div class="text-center mb-2">
+                  <div class="yape-qr mx-auto">
+                    <i class="bi bi-qr-code"></i>
+                  </div>
+                  <div class="small text-muted mt-2">Escanea el QR desde tu app Yape</div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center bg-light rounded px-3 py-2 mb-2">
+                  <div>
+                    <div class="small text-muted">Yapea al número</div>
+                    <div class="fw-bold font-monospace">{{ numeroYape }}</div>
+                  </div>
+                  <i class="bi bi-phone-vibrate fs-4" style="color:#742284;"></i>
+                </div>
+
+                <div class="small text-muted">
+                  <i class="bi bi-info-circle me-1"></i>
+                  1) Abre Yape. 2) Escanea el QR o envía el monto. 3) Pulsa <strong>Confirmar pago</strong>.
+                </div>
+              </div>
+            }
+
+            <div class="small text-muted mb-2 d-flex align-items-center">
+              <i class="bi bi-hash me-1"></i>
+              <span>El N° de operación se genera automáticamente al confirmar el pago.</span>
+            </div>
+
+            <div class="alert alert-light border py-2 small mb-0 d-flex align-items-center">
+              <i class="bi bi-envelope-fill me-2 text-danger"></i>
+              <span>La boleta se enviará a <strong>{{ correoBoleta || 'tu correo registrado' }}</strong>.</span>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" (click)="cerrarModal()" [disabled]="saving()">
+              Cancelar
+            </button>
+            <button type="button" class="btn btn-danger" (click)="confirmarPago()" [disabled]="saving()">
+              @if (saving()) {
+                <span class="spinner-border spinner-border-sm me-1"></span> Procesando...
+              } @else {
+                <i class="bi bi-check-lg me-1"></i> Confirmar pago
+              }
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

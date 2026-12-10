@@ -11,8 +11,12 @@ import { ApoderadosComponent } from './features/apoderados/apoderados.component'
 import { CursosComponent } from './features/cursos/cursos.component';
 import { AulasComponent } from './features/aulas/aulas.component';
 import { MatriculasComponent } from './features/matriculas/matriculas.component';
+import { PagosComponent } from './features/pagos/pagos.component';
+import { MisPagosComponent } from './features/pagos/mis-pagos.component';
+import { ReportePagosComponent } from './features/pagos/reporte-pagos.component';
 import { CalificacionesComponent } from './features/calificaciones/calificaciones.component';
 import { AsistenciasComponent } from './features/asistencias/asistencias.component';
+import { UsuariosComponent } from './features/usuarios/usuarios.component';
 import { PerfilComponent } from './features/perfil/perfil.component';
 
 export const routes: Routes = [
@@ -38,6 +42,11 @@ export const routes: Routes = [
         canActivate: [roleGuard(['ADMIN', 'DIRECTOR'])]
       },
       {
+        path: 'usuarios',
+        component: UsuariosComponent,
+        canActivate: [roleGuard(['ADMIN'])]
+      },
+      {
         path: 'cursos',
         component: CursosComponent,
         canActivate: [roleGuard(['ADMIN', 'DIRECTOR', 'DOCENTE'])]
@@ -50,6 +59,21 @@ export const routes: Routes = [
       {
         path: 'matriculas',
         component: MatriculasComponent,
+        canActivate: [roleGuard(['ADMIN', 'DIRECTOR'])]
+      },
+      {
+        path: 'matriculas/:matriculaId/pagos',
+        component: PagosComponent,
+        canActivate: [roleGuard(['ADMIN', 'DIRECTOR', 'APODERADO'])]
+      },
+      {
+        path: 'pagos',
+        component: MisPagosComponent,
+        canActivate: [roleGuard(['APODERADO'])]
+      },
+      {
+        path: 'reporte-pagos',
+        component: ReportePagosComponent,
         canActivate: [roleGuard(['ADMIN', 'DIRECTOR'])]
       },
       {

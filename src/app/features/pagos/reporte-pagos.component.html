@@ -1,0 +1,276 @@
+<div class="container-fluid p-0">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-1 text-dark">
+        <i class="bi bi-cash-stack text-danger me-2"></i> Reporte de Recaudación
+      </h3>
+      <p class="text-muted mb-0 small">
+        Deuda por alumno • Haz clic en un alumno para ver todo su detalle
+      </p>
+    </div>
+    <button type="button" class="btn btn-outline-secondary d-flex align-items-center" (click)="cargar()" [disabled]="isLoading()">
+      <i class="bi bi-arrow-clockwise me-2"></i> Actualizar
+    </button>
+  </div>
+
+  @if (mensajeExito()) {
+    <div class="alert alert-success alert-dismissible fade show shadow-sm">
+      <i class="bi bi-check-circle-fill me-2"></i> {{ mensajeExito() }}
+      <button type="button" class="btn-close" (click)="mensajeExito.set(null)"></button>
+    </div>
+  }
+
+  @if (mensajeError()) {
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ mensajeError() }}
+      <button type="button" class="btn-close" (click)="mensajeError.set(null)"></button>
+    </div>
+  }
+
+  <!-- Resumen -->
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 border-start border-4 border-success">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <small class="text-muted d-block fw-semibold">Total recaudado</small>
+              <span class="fs-4 fw-bold text-success">{{ soles(totalRecaudado()) }}</span>
+            </div>
+            <i class="bi bi-wallet2 fs-3 text-success"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 border-start border-4 border-primary">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <small class="text-muted d-block fw-semibold">Alumnos con deuda</small>
+              <span class="fs-4 fw-bold text-primary">{{ alumnosConDeuda() }}</span>
+              <small class="text-muted"> de {{ alumnos().length }}</small>
+            </div>
+            <i class="bi bi-people fs-3 text-primary"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 border-start border-4 border-warning">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <small class="text-muted d-block fw-semibold">Cobros pendientes</small>
+              <span class="fs-4 fw-bold text-warning-emphasis">{{ cobrosPendientes() }}</span>
+              <small class="text-muted"> de {{ pagos().length }}</small>
+            </div>
+            <i class="bi bi-hourglass-split fs-3 text-warning"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card border-0 shadow-sm h-100 border-start border-4 border-danger">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <small class="text-muted d-block fw-semibold">Monto por cobrar</small>
+              <span class="fs-4 fw-bold text-danger">{{ soles(montoPendiente()) }}</span>
+            </div>
+            <i class="bi bi-exclamation-octagon fs-3 text-danger"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-lg-8">
+          <label for="filtro-alumnos" class="form-label small fw-semibold mb-1">Buscar alumno</label>
+          <div class="input-group">
+            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+            <input id="filtro-alumnos" type="text" class="form-control"
+                   placeholder="Nombre, código, grado o sección..."
+                   [ngModel]="filtroTexto()" (ngModelChange)="filtroTexto.set($event)">
+          </div>
+        </div>
+        <div class="col-8 col-lg-2">
+          <label for="filtro-cartera" class="form-label small fw-semibold mb-1">Cartera</label>
+          <select id="filtro-cartera" class="form-select"
+                  [ngModel]="filtroCartera()" (ngModelChange)="filtroCartera.set($event)">
+            <option value="TODOS">Todos</option>
+            <option value="CON_DEUDA">Con deuda</option>
+            <option value="AL_DIA">Al día</option>
+          </select>
+        </div>
+        <div class="col-4 col-lg-2 text-lg-end">
+          <span class="badge bg-light text-dark border">{{ alumnosFiltrados().length }} de {{ alumnos().length }} alumnos</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lista de alumnos -->
+  @if (isLoading()) {
+    <div class="card border-0 shadow-sm">
+      <div class="card-body text-center py-5 text-muted">
+        <div class="spinner-border spinner-border-sm me-2"></div> Cargando recaudación...
+      </div>
+    </div>
+  } @else if (alumnosFiltrados().length === 0) {
+    <div class="card border-0 shadow-sm">
+      <div class="card-body text-center py-5 text-muted">
+        <i class="bi bi-inbox display-6 d-block mb-2 text-secondary"></i>
+        <p class="mb-0">No hay alumnos que coincidan con los filtros.</p>
+      </div>
+    </div>
+  } @else {
+    <div class="d-flex flex-column gap-2">
+      @for (a of alumnosFiltrados(); track a.matriculaId) {
+        <div class="alumno-card shadow-sm">
+          <div class="alumno-head" (click)="toggle(a.matriculaId)"
+               [class.abierto]="estaExpandido(a.matriculaId)" role="button" tabindex="0"
+               (keydown.enter)="toggle(a.matriculaId)">
+            <div class="d-flex align-items-center gap-3 flex-grow-1 min-w-0">
+              <div class="avatar-alumno">{{ iniciales(a.alumno) }}</div>
+              <div class="min-w-0">
+                <div class="fw-semibold text-dark text-truncate">{{ a.alumno }}</div>
+                <div class="small text-muted">
+                  <span class="font-monospace">{{ a.codigoAlumno }}</span>
+                  <span class="mx-1">•</span>
+                  <span>{{ a.grado }} - {{ a.seccion }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="cartera-info d-none d-md-block">
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="text-muted">Cuotas pagadas</span>
+                <span class="fw-semibold">{{ a.pagadas }}/{{ a.totalCuotas }}</span>
+              </div>
+              <div class="progress" style="height: 6px;">
+                <div class="progress-bar" [ngClass]="a.tieneDeuda ? 'bg-warning' : 'bg-success'"
+                     [style.width.%]="porcentajePagado(a)"></div>
+              </div>
+            </div>
+
+            <div class="text-end cartera-monto">
+              @if (a.tieneDeuda) {
+                <small class="text-muted d-block">Deuda</small>
+                <span class="fw-bold text-danger">{{ soles(a.pendiente) }}</span>
+              } @else {
+                <span class="badge bg-success-subtle text-success border border-success">
+                  <i class="bi bi-check-circle me-1"></i> Al día
+                </span>
+              }
+            </div>
+
+            <i class="bi fs-5 text-muted"
+               [ngClass]="estaExpandido(a.matriculaId) ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+          </div>
+
+          @if (estaExpandido(a.matriculaId)) {
+            <div class="alumno-body">
+              <div class="d-flex flex-wrap gap-2 mb-3">
+                <span class="badge bg-light text-dark border">Total: {{ soles(a.total) }}</span>
+                <span class="badge bg-success-subtle text-success border border-success">Pagado: {{ soles(a.pagado) }}</span>
+                <span class="badge bg-danger-subtle text-danger border border-danger">Pendiente: {{ soles(a.pendiente) }}</span>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Concepto</th>
+                      <th class="text-end">Monto</th>
+                      <th>Estado</th>
+                      <th>Método</th>
+                      <th>N° Operación</th>
+                      <th>Fecha de pago</th>
+                      <th>Registrado por</th>
+                      <th class="text-end">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (p of a.pagos; track p.id) {
+                      <tr [class.fila-pagada]="p.estado === 'PAGADO'">
+                        <td>
+                          <span class="badge"
+                                [class.bg-danger-subtle]="p.tipo === 'MATRICULA'" [class.text-danger]="p.tipo === 'MATRICULA'"
+                                [class.bg-primary-subtle]="p.tipo === 'PENSION'" [class.text-primary]="p.tipo === 'PENSION'">
+                            {{ p.concepto }}
+                          </span>
+                        </td>
+                        <td class="text-end fw-semibold">{{ soles(p.monto) }}</td>
+                        <td>
+                          <span class="badge" [ngClass]="estadoBadge(p.estado)">{{ p.estado }}</span>
+                        </td>
+                        <td class="small">{{ metodoLabel(p.metodo) }}</td>
+                        <td class="font-monospace small">{{ p.nroOperacion ?? '—' }}</td>
+                        <td class="small text-muted">
+                          {{ p.fechaPago ? (p.fechaPago | date:'dd/MM/yyyy HH:mm') : '—' }}
+                        </td>
+                        <td class="small text-muted">{{ p.registradoPor ?? '—' }}</td>
+                        <td class="text-end">
+                          @if (canAnnul() && p.estado === 'PAGADO') {
+                            <button type="button" class="btn btn-sm btn-outline-danger" (click)="pedirAnular(p)"
+                                    title="Anular pago">
+                              <i class="bi bi-x-circle me-1"></i> Anular
+                            </button>
+                          } @else {
+                            <span class="text-muted small">—</span>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- Modal Confirmar Anulación -->
+@if (pagoAAnular(); as p) {
+  <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title fw-bold"><i class="bi bi-x-circle me-1"></i> Anular pago</h5>
+          <button type="button" class="btn-close btn-close-white" (click)="cancelarAnular()"
+                  [disabled]="anulando()"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="mb-2">
+            ¿Seguro que deseas anular el pago de <strong>{{ p.alumno }}</strong> por
+            <strong>{{ p.concepto }}</strong> ({{ soles(p.monto) }})?
+          </p>
+          <div class="alert alert-warning py-2 small mb-0">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            El cobro volverá a estado <strong>PENDIENTE</strong> y se borrarán método, N° de operación y fecha,
+            para que pueda registrarse nuevamente.
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-outline-secondary" (click)="cancelarAnular()"
+                  [disabled]="anulando()">Cancelar</button>
+          <button type="button" class="btn btn-danger" (click)="confirmarAnular()" [disabled]="anulando()">
+            @if (anulando()) {
+              <span class="spinner-border spinner-border-sm me-1"></span> Anulando...
+            } @else {
+              Anular pago
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

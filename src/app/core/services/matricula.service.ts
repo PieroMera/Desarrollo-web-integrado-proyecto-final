@@ -18,6 +18,10 @@ export class MatriculaService {
     return this.http.get<MatriculaResponse[]>(this.apiUrl, { params });
   }
 
+  getMisMatriculas(): Observable<MatriculaResponse[]> {
+    return this.http.get<MatriculaResponse[]>(`${this.apiUrl}/mis-matriculas`);
+  }
+
   createMatricula(data: MatriculaRequest): Observable<MatriculaResponse> {
     return this.http.post<MatriculaResponse>(this.apiUrl, data);
   }

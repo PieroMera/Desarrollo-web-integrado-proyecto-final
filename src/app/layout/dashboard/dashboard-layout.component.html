@@ -42,6 +42,14 @@
             <span>Apoderados</span>
           </a>
         </li>
+        @if (authService.hasRole('ADMIN')) {
+          <li class="nav-item mb-1">
+            <a routerLink="/dashboard/usuarios" routerLinkActive="active" class="nav-link text-white-50 px-3 py-2 rounded d-flex align-items-center">
+              <i class="bi bi-person-gear me-2 fs-5"></i>
+              <span>Usuarios</span>
+            </a>
+          </li>
+        }
       }
 
       <!-- Menú Académico (ADMIN, DIRECTOR) -->
@@ -65,6 +73,19 @@
           <a routerLink="/dashboard/matriculas" routerLinkActive="active" class="nav-link text-white-50 px-3 py-2 rounded d-flex align-items-center">
             <i class="bi bi-card-checklist me-2 fs-5"></i>
             <span>Matrículas</span>
+          </a>
+        </li>
+      }
+
+      <!-- Menú Pagos (ADMIN, DIRECTOR) -->
+      @if (authService.hasAnyRole(['ADMIN', 'DIRECTOR'])) {
+        <li class="nav-header px-3 pt-3 pb-1 text-uppercase text-secondary" style="font-size: 0.7rem; font-weight: 700;">
+          Gestión de Pagos
+        </li>
+        <li class="nav-item mb-1">
+          <a routerLink="/dashboard/reporte-pagos" routerLinkActive="active" class="nav-link text-white-50 px-3 py-2 rounded d-flex align-items-center">
+            <i class="bi bi-cash-stack me-2 fs-5"></i>
+            <span>Recaudación</span>
           </a>
         </li>
       }
@@ -122,6 +143,12 @@
           <a routerLink="/dashboard/alumnos" routerLinkActive="active" class="nav-link text-white-50 px-3 py-2 rounded d-flex align-items-center">
             <i class="bi bi-mortarboard-fill me-2 fs-5 text-danger"></i>
             <span>Expediente de Mis Hijos</span>
+          </a>
+        </li>
+        <li class="nav-item mb-1">
+          <a routerLink="/dashboard/pagos" routerLinkActive="active" class="nav-link text-white-50 px-3 py-2 rounded d-flex align-items-center">
+            <i class="bi bi-cash-coin me-2 fs-5 text-danger"></i>
+            <span>Pagos y Pensiones</span>
           </a>
         </li>
       }

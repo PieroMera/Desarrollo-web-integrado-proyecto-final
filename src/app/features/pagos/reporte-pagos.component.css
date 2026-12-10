@@ -1,0 +1,65 @@
+.badge {
+  font-weight: 600;
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
+.alumno-card {
+  border: 1px solid #e6e9ee;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: #fff;
+}
+
+.alumno-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.alumno-head:hover {
+  background-color: #f8f9fa;
+}
+
+.alumno-head.abierto {
+  background-color: #f8fbff;
+  border-bottom: 1px solid #eef1f5;
+}
+
+.avatar-alumno {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #e7f1ff;
+  color: #0d6efd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.cartera-info {
+  width: 220px;
+  flex-shrink: 0;
+}
+
+.cartera-monto {
+  min-width: 120px;
+  flex-shrink: 0;
+}
+
+.alumno-body {
+  padding: 1rem;
+  background: #fcfcfd;
+}
+
+.fila-pagada {
+  background-color: #f6fff9;
+}

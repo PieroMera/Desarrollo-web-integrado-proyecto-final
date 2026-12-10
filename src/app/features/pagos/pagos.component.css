@@ -1,0 +1,76 @@
+.avatar-iniciales {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kpi-card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+}
+
+.yape-card {
+  border: 1.5px solid #e6d6ee;
+  border-radius: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: linear-gradient(180deg, #faf5fc 0%, #ffffff 100%);
+}
+
+.yape-qr {
+  width: 150px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 2px dashed #c9a9d8;
+  border-radius: 0.75rem;
+  color: #742284;
+  font-size: 5rem;
+  line-height: 1;
+}
+
+.card-tarjeta {
+  border: 1.5px solid #f0c9c9;
+  border-radius: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: linear-gradient(180deg, #fff9f9 0%, #ffffff 100%);
+}
+
+.metodo-card {
+  border: 1.5px solid #e5e7eb;
+  border-radius: 0.6rem;
+  background-color: #fff;
+  padding: 0.65rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #495057;
+  transition: all 0.15s ease;
+}
+
+.metodo-card i {
+  font-size: 1.25rem;
+}
+
+.metodo-card:hover {
+  border-color: #9e1b1b;
+  background-color: #fff9f9;
+}
+
+.metodo-card.selected {
+  border-color: #9e1b1b;
+  background-color: #fef2f2;
+  color: #9e1b1b;
+  box-shadow: 0 0 0 2px rgba(158, 27, 27, 0.14);
+}

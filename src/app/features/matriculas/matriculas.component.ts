@@ -1,6 +1,7 @@
 ﻿import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterModule } from '@angular/router';
 import { MatriculaService } from '../../core/services/matricula.service';
 import { AlumnoService } from '../../core/services/alumno.service';
 import { AcademicoService } from '../../core/services/academico.service';
@@ -14,7 +15,7 @@ export type OrdenMatricula = 'id_asc' | 'id_desc' | 'grado' | 'alumno' | 'fecha_
 @Component({
   selector: 'app-matriculas',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterModule],
   templateUrl: './matriculas.component.html',
   styleUrls: ['./matriculas.component.css']
 })

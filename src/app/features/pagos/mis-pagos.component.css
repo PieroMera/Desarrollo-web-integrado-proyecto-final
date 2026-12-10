@@ -1,0 +1,23 @@
+.avatar-iniciales {
+  width: 44px;
+  height: 44px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kpi-card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+}
+
+.min-w-0 {
+  min-width: 0;
+}
